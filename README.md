@@ -12,6 +12,7 @@ Assistant destiné aux techniciens de maintenance. Il exploite des manuels, proc
 | 4 | Question-réponse RAG (Qwen via Ollama) | `etape-4-rag-qwen` |
 | 5 | Interface Streamlit | `etape-5-streamlit` |
 | 6 | Orchestration agentique (LangChain) | `etape-6-agent-langchain` |
+| 7 | Interface futuriste (thème industriel animé) | `etape-7-ui-futuriste` |
 
 ## Étape 1 : document de test
 
@@ -69,3 +70,9 @@ python scripts/ask_agent.py "Which figure shows the Transformer architecture?"
 ```
 
 `maintidoc/agent.py` : `create_agent` (LangChain) avec deux outils, `search_documents` (texte et tableaux, via le RAG) et `search_images` (CLIP). Le modèle (Qwen via `ChatOllama`) décide quel outil appeler, éventuellement plusieurs fois ; `InMemorySaver` garde le contexte de la conversation par `thread_id`. Dans `streamlit run app.py`, le bouton « Mode agent » active cet agent.
+
+## Étape 7 : interface futuriste
+
+`streamlit run app.py` : thème industriel animé (engrenages en rotation, circuits parcourus par des impulsions, radar, étincelles, bande de sécurité), historique de conversation, questions d'exemple, sources dépliables avec badge (texte, tableau, image) et photo jointe à la question (décrite par le modèle vision). Le code du thème est dans `maintidoc/ui/theme.py`.
+
+Pour utiliser une vraie photo en arrière-plan (atelier, machine, usine), déposez-la dans `assets/background.jpg` : elle est fondue sous les animations. Les animations se coupent si le système demande de réduire les mouvements.

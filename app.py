@@ -1,4 +1,4 @@
-"""Étape 5 : interface Streamlit de MaintiDoc."""
+"""Interface Streamlit de MaintiDoc : assistant RAG agentique multimodal (thème futuriste industriel)."""
 from pathlib import Path
 
 import streamlit as st
@@ -6,12 +6,19 @@ import streamlit as st
 from maintidoc.agent import ask, build_agent
 from maintidoc.ingest import ingest_pdf
 from maintidoc.rag import RagPipeline
+from maintidoc.ui import theme
 
 UPLOAD_DIR = Path("data/uploads")
+EXAMPLES = [
+    "How many attention heads does the base Transformer use?",
+    "Which figure shows the Transformer architecture?",
+    "What BLEU score does the big model reach on English-to-German?",
+]
 
-st.set_page_config(page_title="MaintiDoc", page_icon="🔧")
-st.title("🔧 MaintiDoc")
-st.caption("Posez une question sur vos documents techniques : les réponses citent leurs sources.")
+st.set_page_config(page_title="MaintiDoc", page_icon="🛠️", layout="wide")
+theme.inject(st)
+st.session_state.setdefault("messages", [])
+st.session_state.setdefault("document", None)
 
 
 @st.cache_resource
@@ -24,37 +31,89 @@ def get_agent():
     return build_agent(get_pipeline())
 
 
+def photo_context(photo) -> str:
+    """Photo jointe (panneau, voyant...) : le modèle vision la décrit, la description enrichit la question."""
+    from maintidoc.images import describe_image  # import tardif : modèle lourd
+
+    UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
+    path = UPLOAD_DIR / photo.name
+    path.write_bytes(photo.getvalue())
+    return describe_image(str(path))
+
+
+def render_sources(sources) -> None:
+    for s in sources:
+        score = f" · score {s.score:.2f}" if s.score is not None else ""
+        with st.expander(f"[{s.ref}] page {s.page}{score}"):
+            st.markdown(f'<span class="mdoc-badge b-{s.type}">{s.type}</span>', unsafe_allow_html=True)
+            if s.image_path and Path(s.image_path).exists():
+                st.image(s.image_path)
+            st.markdown(f'<div class="mdoc-src">{s.text[:900]}</div>', unsafe_allow_html=True)
+
+
 with st.sidebar:
-    st.header("1. Charger un PDF")
-    uploaded = st.file_uploader("Document PDF", type="pdf")
-    with_images = st.checkbox("Traiter les images (CLIP + descriptions, plus lent)", value=True)
-    if uploaded and st.button("Indexer le document"):
+    st.header("Document")
+    uploaded = st.file_uploader("PDF technique", type="pdf")
+    with_images = st.toggle("Analyser les images (CLIP + descriptions)", value=True)
+    if uploaded and st.button("Indexer le document", use_container_width=True):
         UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
         path = UPLOAD_DIR / uploaded.name
         path.write_bytes(uploaded.getvalue())
-        with st.spinner("Extraction et indexation en cours..."):
+        with st.spinner("Extraction, embeddings et indexation..."):
             counts = ingest_pdf(path, with_images)
-        st.success(f"Document indexé : {counts}")
+        st.session_state["document"] = uploaded.name
+        st.success(f"Indexé : {counts}")
 
-    st.header("Mode")
-    agent_mode = st.toggle("Mode agent (LangChain)", help="L'agent choisit lui-même ses outils de recherche.")
+    st.header("Assistant")
+    agent_mode = st.toggle("Mode agent (LangChain)", value=True,
+                           help="L'agent choisit lui-même ses outils : recherche texte/tableaux ou images.")
+    photo = st.file_uploader("Photo à analyser (optionnel)", type=["png", "jpg", "jpeg"],
+                             help="Ex. photo d'un panneau de commande : elle est décrite puis jointe à votre question.")
+    if st.button("Nouvelle conversation", use_container_width=True):
+        st.session_state["messages"] = []
+        st.rerun()
 
-st.header("2. Poser une question")
-question = st.text_input("Votre question", placeholder="Que signifie le voyant orange ?")
-if st.button("Envoyer") and question.strip():
-    if agent_mode:
-        with st.spinner("L'agent cherche et réfléchit..."):
-            answer = ask(get_agent(), question, thread_id="streamlit")
-        st.subheader("Réponse (agent)")
-        st.write(answer)
-    else:
-        with st.spinner("Recherche et génération de la réponse..."):
-            result = get_pipeline().answer(question)
-        st.subheader("Réponse")
-        st.write(result.text)
-        st.subheader("Sources")
-        for s in result.sources:
-            with st.expander(f"[{s.ref}] page {s.page} · {s.type} · score {s.score:.2f}"):
-                if s.image_path and Path(s.image_path).exists():
-                    st.image(s.image_path)
-                st.text(s.text)
+theme.hero(st, "Agent" if agent_mode else "RAG", st.session_state["document"])
+
+if not st.session_state["messages"]:
+    st.markdown("##### Essayez une question")
+    cols = st.columns(len(EXAMPLES))
+    for col, example in zip(cols, EXAMPLES):
+        if col.button(example, key=example, use_container_width=True):
+            st.session_state["pending"] = example
+            st.rerun()
+
+for m in st.session_state["messages"]:
+    with st.chat_message(m["role"], avatar="🤖" if m["role"] == "assistant" else "🧑‍🔧"):
+        st.markdown(m["content"])
+        if m.get("photo"):
+            st.image(m["photo"], width=240)
+        render_sources(m.get("sources", []))
+
+question = st.chat_input("Posez votre question technique...") or st.session_state.pop("pending", None)
+if question:
+    entry = {"role": "user", "content": question}
+    full_question = question
+    if photo:
+        with st.spinner("Analyse de la photo..."):
+            description = photo_context(photo)
+        full_question = f"{question}\n\n[Photo jointe, description automatique : {description}]"
+        entry["photo"] = str(UPLOAD_DIR / photo.name)
+    st.session_state["messages"].append(entry)
+    with st.chat_message("user", avatar="🧑‍🔧"):
+        st.markdown(question)
+        if entry.get("photo"):
+            st.image(entry["photo"], width=240)
+    with st.chat_message("assistant", avatar="🤖"):
+        with st.spinner("L'agent consulte l'index..." if agent_mode else "Recherche et génération..."):
+            if agent_mode:
+                reply = {"role": "assistant", "content": ask(get_agent(), full_question, thread_id="streamlit")}
+            else:
+                result = get_pipeline().answer(full_question)
+                reply = {"role": "assistant", "content": result.text, "sources": result.sources}
+        st.markdown(reply["content"])
+        render_sources(reply.get("sources", []))
+    st.session_state["messages"].append(reply)
+
+st.markdown('<div class="mdoc-foot">MaintiDoc ne pilote aucun équipement et ne remplace pas un technicien habilité. '
+            "La création d'un ticket nécessite une validation humaine.</div>", unsafe_allow_html=True)
