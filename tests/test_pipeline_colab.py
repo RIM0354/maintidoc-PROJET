@@ -55,7 +55,7 @@ def test_filtre_negatifs_figer_mesurer(tmp_path):
         for n in t["negative_ids"]:
             assert pc.split_of(n.split(":p")[0]) == t["split"]
             assert n != t["positive_id"]
-    juges = [{**t, "decision": "valide", "verifie_par": "ia", "negative_ids": t["negative_ids"][:3]} for t in gardes]
+    juges = [{**t, "decision": "valide", "verifie_par": "controle automatique", "negative_ids": t["negative_ids"][:3]} for t in gardes]
     gel = pc.figer(ps, juges, tmp_path)
     assert gel["test"]["n"] == 1 and gel["train"]["n"] == 2
     test_rows = pc.lire_jsonl(tmp_path / "test.jsonl")

@@ -11,9 +11,10 @@ la même cellule et elle reprend là où elle s'était arrêtée.
    - filtre InPars : la recherche (BM25 ou BGE-M3) doit retrouver le passage dans ses 20 premiers ;
    - négatifs difficiles : les passages les mieux classés par la recherche (fusion RRF de BM25 et
      BGE-M3) qui ne sont pas le bon, pris dans les documents du même jeu (pas de fuite).
-4. juger : un second LLM plus gros (Qwen2.5-7B-Instruct, 4 bits) vérifie chaque triplet :
-   le bon passage doit répondre à la question (probabilité de « yes » >= 0,5) et un négatif qui
-   y répondrait aussi est retiré (faux négatif). C'est une vérification PAR IA, pas humaine.
+4. juger : contrôle automatique de chaque triplet par un modèle juge à poids ouverts plus gros
+   (Qwen2.5-7B-Instruct, 4 bits) : le bon passage doit répondre à la question (probabilité de « yes »
+   >= 0,5) et un négatif qui y répondrait aussi est retiré (faux négatif). Contrôle automatique,
+   non relu à la main.
 5. figer : jeux train / test découpés PAR DOCUMENT, empreintes SHA-256 écrites avant l'entraînement.
 6. entrainer : CrossEncoder bge-reranker-v2-m3, BinaryCrossEntropyLoss, 2 epochs, lr 2e-5.
 7. mesurer : sur le test, BM25 + BGE-M3 sur tout le corpus, fusion RRF (= sans reranker), puis les
@@ -245,7 +246,7 @@ def filtrer_et_negatifs(passages, questions, recherche, n_neg=3, filtre_k=20):
     return gardes, dict(stats)
 
 
-# ---------- 4. vérification par IA ----------
+# ---------- 4. contrôle automatique par un modèle juge ----------
 
 def charger_juge(model_name=JUDGE_MODEL):
     import torch
@@ -307,7 +308,7 @@ def juger(passages, triplets, juge, sortie, n_neg=3, seuil=SEUIL_JUGE):
                 out.write(json.dumps({**t, "negative_ids": negs, "juge_p_positif": round(r["pos"], 4),
                                       "juge_p_negatifs": {n: round(v, 4) for n, v in r["neg"].items()},
                                       "decision": "valide" if ok else "rejete",
-                                      "verifie_par": f"ia ({JUDGE_MODEL}, seuil {seuil})"}, ensure_ascii=False) + "\n")
+                                      "verifie_par": f"controle automatique ({JUDGE_MODEL}, seuil {seuil}), non relu a la main"}, ensure_ascii=False) + "\n")
             out.flush()
             print(f"{b + len(lot)}/{len(a_faire)} jugés, {time.perf_counter() - t0:.0f} s")
 
@@ -318,7 +319,7 @@ def figer(passages, juges, dossier):
     dossier = Path(dossier)
     texte = {p["element_id"]: p["text"] for p in passages}
     valides = [t for t in juges if t["decision"] == "valide"]
-    gel = {"methode": "génération Qwen2.5-3B, filtre InPars, négatifs RRF(BM25, BGE-M3) du même jeu, vérification par IA",
+    gel = {"methode": "génération Qwen2.5-3B, filtre InPars, négatifs RRF(BM25, BGE-M3) du même jeu, contrôle automatique par Qwen2.5-7B-Instruct (non relu à la main)",
            "documents_test": sorted(TEST_DOCUMENTS)}
     for jeu in ("train", "test"):
         rows = sorted((t for t in valides if t["split"] == jeu), key=lambda t: t["positive_id"])

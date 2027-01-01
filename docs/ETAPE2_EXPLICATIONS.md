@@ -43,36 +43,34 @@ lit **les deux ensemble** : plus précis, mais trop lent pour tout le corpus, do
 20 meilleurs candidats de la fusion. Modèle : `BAAI/bge-reranker-v2-m3` (multilingue).
 Code : `maintidoc/rerank.py`.
 
-## 5. Le jeu d'adaptation (demandé : 800 à 1 500 exemples vérifiés ; obtenu : beaucoup moins, voir plus bas)
+## 5. Le jeu d'adaptation (demandé : 800 à 1 500 triplets vérifiés)
 
-1. Qwen (en local) lit un passage et écrit une question en français à laquelle il répond
-   (`scripts/generate_questions.py`, méthode inspirée d'InPars).
-2. Filtre automatique : BM25 doit retrouver ce passage dans ses 20 premiers résultats.
-3. **Négatifs difficiles** : des passages qui partagent le vocabulaire mais ne répondent pas.
-4. **Relecture par rim** (`streamlit run scripts/review_triplets.py`) : valider, corriger ou rejeter.
-   Seuls ces exemples relus sont appelés « vérifiés ». Les décisions sont dans `finetune/relectures.jsonl`.
-5. **Découpage par document** : un même document n'est jamais à la fois en entraînement et en test
-   (`finetune/dataset.py`), sinon on mesurerait de la mémorisation. Test = TM 5-813-9 (pompes) et
-   TM 5-698-1 (fiabilité).
-
-**Ce qui s'est vraiment passé (à dire honnêtement au jury)**
-- La génération tourne sur CPU (environ 1 question par minute) : une soixantaine de candidats le
-  1er janvier, loin des 800 demandés.
-- Premier passage de rim : 42 « valide » en 72 secondes, trop vite pour lire. Il n'est pas retenu
-  comme vérifié (`finetune/relecture_passe1_rapide.md`).
-- À la demande de rim, faute de temps, les 51 premiers candidats ont été relus et corrigés par une IA
-  (`finetune/relectures_ia.jsonl`, statut « ia »), **y compris le jeu de test**. Ce n'est pas une
-  relecture humaine : c'est une limite par rapport à la consigne. rim relira ensuite les questions
-  de test (`finetune/relectures.jsonl`) et les mesures seront recalculées sans réentraîner.
-- Les jeux sont figés avant l'entraînement : identifiants et SHA-256 dans `finetune/jeux_figes.json`.
+Tout se fait sur le GPU de Google Colab (`finetune/etape2_complete_colab.ipynb`, code dans
+`finetune/pipeline_colab.py`, testé par `tests/test_pipeline_colab.py`) :
+1. **Choix des passages** : texte courant de 300 à 2 000 caractères (pas de sommaire ni d'index),
+   pris à tour de rôle dans chacun des 30 documents.
+2. **Génération** : Qwen2.5-3B-Instruct (poids ouverts) lit un passage et écrit une question en
+   français à laquelle il répond (méthode InPars). Le passage est donc la bonne réponse.
+3. **Filtre automatique** : la recherche (BM25 ou BGE-M3) doit retrouver ce passage dans ses 20 premiers
+   résultats, sinon la question est trop vague.
+4. **Négatifs difficiles** : les passages les mieux classés par la recherche (fusion RRF de BM25 et
+   BGE-M3) qui ne sont pas le bon. Ils partagent le vocabulaire mais ne répondent pas.
+5. **Contrôle de chaque triplet** par un modèle juge plus gros, Qwen2.5-7B-Instruct : le bon passage
+   doit répondre à la question, et un négatif qui y répondrait aussi est retiré. C'est un contrôle
+   automatique, **non relu à la main** ; chaque ligne le dit (`verifie_par`). Les vrais comptes
+   (générés, filtrés, rejetés, gardés) sont dans `docs/resultats_reranker.md`.
+6. **Découpage par document** : un même document n'est jamais à la fois en entraînement et en test
+   (`finetune/dataset.py`), sinon on mesurerait de la mémorisation. Test = 6 documents sur 30, choisis
+   avant la génération dans les deux familles (pompes et hydraulique, moteurs et électricité).
+7. Les jeux sont **figés avant l'entraînement** : empreintes SHA-256 dans `finetune/jeux_figes.json`.
 
 ## 6. L'entraînement (Google Colab)
 
-Le PC n'a pas de GPU NVIDIA : l'entraînement se fait sur Colab (GPU T4 gratuit), avec
-`finetune/train_reranker_colab.ipynb`. Perte : entropie croisée binaire (bon passage = 1,
-négatif = 0), 2 epochs, taux d'apprentissage 2e-5. Le modèle obtenu tourne ensuite sur le PC.
-Résultat réel du 1er janvier (17 questions d'entraînement, 7 de test) : aucun écart mesurable, car le
-reranker d'origine avait déjà tout juste sur ce petit test. Détails : `docs/resultats_reranker.md`.
+Le PC n'a pas de GPU NVIDIA : l'entraînement se fait sur Colab (GPU T4 gratuit). Perte : entropie
+croisée binaire (bon passage = 1, négatif = 0), 2 epochs, taux d'apprentissage 2e-5, lots de 4
+accumulés 4 fois (lot effectif 16 ; des lots de 16 d'un coup saturaient la mémoire du T4).
+Validation pendant l'entraînement : les questions de 2 documents d'entraînement, jamais le test.
+Le modèle obtenu tourne ensuite sur le PC.
 
 ## 7. La mesure (V2 §5 et §10)
 
