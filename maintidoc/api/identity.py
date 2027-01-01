@@ -3,9 +3,10 @@
 - L'annuaire (config/users.yaml) donne le rôle et les groupes : c'est le serveur qui fait foi,
   jamais le client (le bot ne peut pas « dire » quel rôle a l'utilisateur).
 - Connexion web : mot de passe -> jeton JWT signé (HS256), valable 1 h.
-- Association Telegram : l'utilisateur connecté demande un code à usage unique (10 min) puis tape
-  /start CODE dans le bot ; le bot s'authentifie auprès de l'API avec un secret partagé.
-  Un compte Telegram inconnu n'a accès à rien.
+- Association Discord ou Telegram : l'utilisateur connecté demande un code à usage unique (10 min) puis
+  le tape dans le bot (/link CODE sur Discord, /start CODE sur Telegram), ou l'administrateur associe le
+  compte en local (scripts/link_account.py). Le bot s'authentifie auprès de l'API avec un secret partagé.
+  Un compte de messagerie inconnu n'a accès à rien.
 """
 from __future__ import annotations
 
@@ -89,30 +90,35 @@ class Directory:
             self.codes[code] = (user.user_id, time.time() + LINK_CODE_TTL)
         return code
 
-    def link_telegram(self, telegram_id: int, code: str) -> User | None:
+    @staticmethod
+    def _key(chat_id: int, platform: str = "telegram") -> str:
+        # Telegram : identifiant seul (compatibilité) ; autres messageries : « plateforme:identifiant »
+        return str(chat_id) if platform == "telegram" else f"{platform}:{chat_id}"
+
+    def link_telegram(self, telegram_id: int, code: str, platform: str = "telegram") -> User | None:
         with self.lock:
             entry = self.codes.pop(code, None)      # usage unique, même en cas d'échec
             if entry is None or entry[1] < time.time():
                 return None
-            self.links[str(telegram_id)] = entry[0]
+            self.links[self._key(telegram_id, platform)] = entry[0]
             self.links_file.parent.mkdir(parents=True, exist_ok=True)
             self.links_file.write_text(json.dumps(self.links))
             self._mtime = self.links_file.stat().st_mtime
         return self.users[entry[0]]
 
-    def unlink_telegram(self, telegram_id: int) -> None:
+    def unlink_telegram(self, telegram_id: int, platform: str = "telegram") -> None:
         with self.lock:
-            self.links.pop(str(telegram_id), None)
+            self.links.pop(self._key(telegram_id, platform), None)
             self.links_file.parent.mkdir(parents=True, exist_ok=True)
             self.links_file.write_text(json.dumps(self.links))
 
-    def by_telegram(self, telegram_id: int) -> User | None:
+    def by_telegram(self, telegram_id: int, platform: str = "telegram") -> User | None:
         # relit le fichier s'il a été modifié par scripts/link_telegram.py (administration locale)
         if self.links_file.exists() and self.links_file.stat().st_mtime != getattr(self, "_mtime", None):
             with self.lock:
                 self.links = json.loads(self.links_file.read_text())
                 self._mtime = self.links_file.stat().st_mtime
-        uid = self.links.get(str(telegram_id))
+        uid = self.links.get(self._key(telegram_id, platform))
         return self.users.get(uid) if uid else None
 
 

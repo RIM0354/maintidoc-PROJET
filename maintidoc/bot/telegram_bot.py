@@ -47,12 +47,14 @@ class ApiError(Exception):
 class ApiClient:
     """Petit client de l'API ; chaque appel porte l'identifiant Telegram de l'auteur du message."""
 
-    def __init__(self, base_url: str, bot_secret: str, transport: httpx.AsyncBaseTransport | None = None):
+    def __init__(self, base_url: str, bot_secret: str, transport: httpx.AsyncBaseTransport | None = None,
+                 platform: str = "telegram"):
         self.http = httpx.AsyncClient(base_url=base_url, timeout=75, transport=transport)
-        self.bot_secret = bot_secret
+        self.bot_secret, self.platform = bot_secret, platform
 
     async def _req(self, method: str, path: str, telegram_id: int, **kw) -> dict:
-        headers = {"X-Bot-Secret": self.bot_secret, "X-Telegram-User": str(telegram_id)}
+        header = "X-Discord-User" if self.platform == "discord" else "X-Telegram-User"
+        headers = {"X-Bot-Secret": self.bot_secret, header: str(telegram_id)}
         r = await self.http.request(method, path, headers=headers, **kw)
         if r.status_code >= 400:
             try:
@@ -62,7 +64,8 @@ class ApiClient:
             raise ApiError(r.status_code, detail if isinstance(detail, str) else "requête refusée")
         return r.json()
 
-    async def link(self, tid, code): return await self._req("POST", "/bot/link", tid, json={"telegram_id": tid, "code": code})
+    async def link(self, tid, code):
+        return await self._req("POST", "/bot/link", tid, json={f"{self.platform}_id": tid, "code": code})
     async def unlink(self, tid): return await self._req("POST", "/bot/unlink", tid)
     async def ask(self, tid, q, thread_id): return await self._req("POST", "/ask", tid, json={"question": q, "thread_id": thread_id})
     async def analyze(self, tid, image: bytes, q, thread_id):

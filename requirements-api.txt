@@ -7,6 +7,7 @@ PyJWT==2.15.0
 PyYAML==6.0.3
 httpx==0.28.1
 python-telegram-bot==22.8
+discord.py==2.7.1
 # Vrai graphe et serveur MCP de l'étape 3 (mode maintidoc.api.workflow:build_etape3_demo)
 langgraph==1.3.6
 langchain-core==1.9.8

@@ -106,6 +106,7 @@ class RedactSecrets(logging.Filter):
     qui contient le jeton du bot)."""
     PATTERNS = [re.compile(r"bot\d{6,}:[A-Za-z0-9_-]{20,}"), re.compile(r"\d{6,}:[A-Za-z0-9_-]{30,}"),
                 re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"),
+                re.compile(r"[MNO][A-Za-z0-9_-]{23,}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}"),   # jeton Discord
                 re.compile(r"(?i)(secret|password|token)=\S+")]
 
     def _clean(self, text: str) -> str:

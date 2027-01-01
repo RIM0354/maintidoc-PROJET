@@ -20,7 +20,8 @@ des interventions et tickets via MCP ; brouillons de tickets créés seulement a
 | Citations | la vérification automatique contrôle que la page citée a bien été récupérée | elle ne prouve pas que la page soutient la phrase : relecture humaine |
 | Injection | filtres par motifs + séparation stricte données / actions | une formulation nouvelle peut passer le filtre ; elle ne peut toutefois déclencher aucune action |
 | Identités | annuaire fictif dans un fichier, mots de passe de démo, quotas en mémoire | pas prévu pour plusieurs serveurs ni pour de vrais comptes ; redémarrage = quotas remis à zéro |
-| Association Telegram | stockée dans `data/telegram_links.json` | perte du fichier = réassocier les comptes |
+| Association Discord / Telegram | stockée dans `data/telegram_links.json` | perte du fichier = réassocier les comptes |
+| Bot Telegram | jamais essayé sur les vrais serveurs Telegram | option ; le client testé en réel est Discord |
 | Déploiement | Docker Compose local, API sur 127.0.0.1 | pas de HTTPS ni de mise en ligne publique (non demandé, et pas sans accord) |
 | Évaluation | 150 scénarios exécutés avec la doublure, puis avec le vrai graphe et le vrai serveur MCP mais un RAG factice | prouve les règles d'accès, d'approbation et d'injection ; **pas** la qualité du RAG, à mesurer avec les vrais modèles |
 | Filtrage des documents | le filtrage par groupe dépend de l'assistant RAG branché (le RAG de la partie 1 ne connaît pas encore les groupes) | avec le corpus réel, ajouter le groupe dans les métadonnées de chaque document |

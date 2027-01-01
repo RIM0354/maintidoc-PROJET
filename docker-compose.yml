@@ -47,6 +47,21 @@ services:
     restart: unless-stopped
 
   bot:
+    # Bot Discord (client principal). Sortie seulement vers Discord, aucun port ouvert.
+    build:
+      context: .
+    command: ["python", "-m", "maintidoc.bot.discord_bot"]
+    env_file: .env
+    environment:
+      MAINTIDOC_API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  telegram:
+    # Option : bot Telegram (docker compose --profile telegram up -d telegram)
+    profiles: ["telegram"]
     build:
       context: .
     command: ["python", "-m", "maintidoc.bot.telegram_bot"]
