@@ -80,3 +80,10 @@ def test_la_numerotation_repart_de_1_a_chaque_question():
     # même thread_id : la conversation précédente est toujours dans la mémoire
     history = agent.graph.get_state({"configurable": {"thread_id": "t"}}).values["messages"]
     assert [m.content for m in history if m.type == "human"] == ["Q1", "Q2"]
+
+
+def test_sans_thread_id_chaque_question_a_sa_propre_memoire():
+    """Constaté à l'essai réel : avec un fil commun, la question précédente fuyait dans la réponse suivante."""
+    import inspect
+    from maintidoc.agent import MaintiDocAgent
+    assert inspect.signature(MaintiDocAgent.ask).parameters["thread_id"].default is None

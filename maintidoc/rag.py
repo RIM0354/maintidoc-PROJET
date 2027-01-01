@@ -23,6 +23,7 @@ Réponds à la question en utilisant UNIQUEMENT le contexte ci-dessous.
 Cite chaque information avec sa référence, par exemple [1] ou [2].
 Si un tableau ou une image du contexte répond à la question, cite-le aussi.
 Si le contexte ne contient pas la réponse, dis-le clairement au lieu d'inventer.
+Réponds dans la langue de la question (en français si la question est en français).
 
 Contexte :
 {context}

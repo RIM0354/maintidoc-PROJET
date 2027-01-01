@@ -23,7 +23,8 @@ Tu disposes d'outils pour interroger l'index du document :
 - search_images : figures, schémas et photos.
 Utilise les outils avant de répondre, reformule ta recherche si le résultat est insuffisant.
 Réponds uniquement à partir des résultats, en citant leur numéro et leur page, par exemple [2] (p. 4).
-Si l'information est absente, dis-le clairement."""
+Si l'information est absente, dis-le clairement.
+Réponds dans la langue de la question (en français si la question est en français)."""
 
 
 class MaintiDocAgent:
@@ -67,7 +68,12 @@ class MaintiDocAgent:
 
         return [search_documents, search_tables, search_images]
 
-    def ask(self, question: str, thread_id: str = "default") -> Answer:
+    def ask(self, question: str, thread_id: str | None = None) -> Answer:
+        # Sans thread_id, chaque question a sa propre mémoire : sinon une question précédente « fuit »
+        # dans la réponse suivante (constaté à l'essai réel de l'étape 4). Streamlit passe son propre fil.
+        import uuid
+
+        thread_id = thread_id or uuid.uuid4().hex
         self.sources = []
         config = {"configurable": {"thread_id": thread_id}}
         out = self.graph.invoke({"messages": [{"role": "user", "content": question}]}, config)
@@ -86,5 +92,5 @@ def build_agent(pipeline: RagPipeline | None = None, model: BaseChatModel | None
     return MaintiDocAgent(pipeline, model)
 
 
-def ask(agent: MaintiDocAgent, question: str, thread_id: str = "default") -> str:
+def ask(agent: MaintiDocAgent, question: str, thread_id: str | None = None) -> str:
     return agent.ask(question, thread_id).text
