@@ -28,6 +28,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--inclure-ia", action="store_true",
                     help="ajoute à l'ENTRAÎNEMENT seulement les exemples relus par l'IA et pas par rim ; le test reste 100 %% rim")
+    ap.add_argument("--test-ia", action="store_true",
+                    help="accepte aussi la relecture IA dans le jeu de TEST (rim l'a demandé le 1er janv. 2027 ; "
+                         "limite à écrire dans le rapport)")
     args = ap.parse_args()
     reviews = {r["id"]: r for r in map(json.loads, open(REVIEWS, encoding="utf-8"))} if REVIEWS.exists() else {}
     for r in reviews.values():
@@ -47,8 +50,8 @@ def main() -> int:
             r["source"] = "ia"
             if r["id"] in reviews:
                 continue  # la décision de rim prime
-            if r["split"] == "test":
-                continue  # le jeu de test ne contient que des exemples relus par rim
+            if r["split"] == "test" and not args.test_ia:
+                continue  # par défaut, le jeu de test ne contient que des exemples relus par rim
             reviews[r["id"]] = r
     allowed = allowed_documents(ROOT / "corpus" / "manifest.csv")
     kept = []
@@ -67,6 +70,12 @@ def main() -> int:
             "document_id": passages[r["positive_id"]]["document_id"], "relu_par": r["source"]}, ensure_ascii=False) + "\n")
     for f in files.values():
         f.close()
+    import hashlib
+    gel = {s: {"ids": sorted(r["id"] for r in kept if r["split"] == s),
+               "sha256": hashlib.sha256((OUT / f"{s}.jsonl").read_bytes()).hexdigest(),
+               "relu_par": dict(Counter(r["source"] for r in kept if r["split"] == s))} for s in ("train", "test")}
+    (ROOT / "finetune" / "jeux_figes.json").write_text(json.dumps(gel, ensure_ascii=False, indent=2), encoding="utf-8")
+    print("Jeux figés (identifiants + SHA-256) : finetune/jeux_figes.json")
     print("Décisions :", dict(Counter((r["source"], r["decision"]) for r in reviews.values())))
     print("Exportés par relecteur :", dict(Counter((r["split"], r["source"]) for r in kept)),
           "(seuls ceux de rim sont « vérifiés par un humain »)")
