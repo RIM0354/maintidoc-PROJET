@@ -30,6 +30,9 @@ def main() -> int:
     counts, n_out = Counter(), 0
     with open(OUT, "w", encoding="utf-8") as f:
         for row in lock:
+            if row["doc_id"] not in manifest:  # retiré du corpus (voir corpus/exclus.csv)
+                print("ignoré (retiré du corpus) :", row["doc_id"])
+                continue
             m = manifest[row["doc_id"]]
             meta = {"document_id": row["doc_id"], "version": row["sha256"][:12], "equipment_type": m["famille"],
                     "doc_type": m["type_doc"], "language": m["langue"], "licence": m["licence"],

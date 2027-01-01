@@ -15,6 +15,9 @@ from pathlib import Path
 
 import streamlit as st
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from finetune.dataset import allowed_documents, doc_of  # noqa: E402
+
 ROOT = Path(__file__).resolve().parent.parent
 PASSAGES = ROOT / "data" / "corpus" / "passages.jsonl"
 CANDIDATES = ROOT / "data" / "triplets" / "candidats.jsonl"
@@ -40,7 +43,15 @@ def save(rec: dict):
 
 st.set_page_config(page_title="Relecture MaintiDoc", layout="wide")
 passages = load_passages()
-cands = [json.loads(line) for line in open(CANDIDATES, encoding="utf-8")]
+allowed = allowed_documents(ROOT / "corpus" / "manifest.csv")
+cands = []
+for c in map(json.loads, open(CANDIDATES, encoding="utf-8")):
+    # seulement les documents encore dans le corpus, et présents dans passages.jsonl
+    if doc_of(c["positive_id"]) not in allowed or c["positive_id"] not in passages:
+        continue
+    c["negative_ids"] = [n for n in c["negative_ids"] if doc_of(n) in allowed and n in passages]
+    if c["negative_ids"]:
+        cands.append(c)
 reviews = load_reviews()
 split_filter = st.sidebar.radio("Jeu", ["test d'abord", "tous"], index=0)
 order = sorted(cands, key=lambda c: (c["split"] != "test", c["id"])) if split_filter == "test d'abord" else cands

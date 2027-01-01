@@ -2,15 +2,16 @@
 
 Cette note suit l'ordre du travail. Pour chaque morceau : ce que c'est, pourquoi, et où est le code.
 
-## 1. Le corpus : 37 documents libres de droits
+## 1. Le corpus : 16 documents libres partout (objectif 30 non atteint pour l'instant)
 
 - **Ce que demande le cahier des charges V2 (§2)** : 30 à 50 documents *autorisés*, sur deux familles
   d'équipements. Nos familles : **pompes** et **moteurs électriques**.
 - **Notre règle, plus stricte** : seulement des documents **libres de droits**, avec une preuve pour
   chacun (colonne `preuve_droits` de `corpus/manifest.csv`) :
   - manuels de l'US Army : le document dit lui-même « not subject to copyright » (page 2) ;
-  - livres publiés avant 1930 : domaine public aux États-Unis (statut indiqué par Internet Archive),
-    et, quand on connaît la date de décès des auteurs, aussi au Maroc et en France (70 ans après le décès) ;
+  - livres publiés avant 1930 (libres aux États-Unis) **dont tous les auteurs sont morts avant 1956**
+    (libres au Maroc et en France, 70 ans après la mort) ; chaque date a une source
+    (`corpus/deces_auteurs.csv`) ; date inconnue = livre écarté (21 livres écartés pour ça) ;
   - manuel de formation de la marine américaine : œuvre du gouvernement fédéral.
 - **Écartés** (liste et raisons dans `corpus/exclus.csv`) : manuels constructeurs « tous droits
   réservés », WEG et éduscol (réutilisation sous conditions), et même un manuel de l'armée (TM 5-694)

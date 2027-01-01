@@ -10,6 +10,7 @@ Méthode (inspirée d'InPars, Abonizio et al. 2023) :
    comme « vérifiés » ;
 5. découpage PAR DOCUMENT : aucun document du test n'apparaît dans l'entraînement (pas de fuite).
 """
+import csv
 import hashlib
 import math
 import re
@@ -94,3 +95,15 @@ def split_documents(doc_ids_by_family: dict[str, list[str]], test_share: float =
         for d in docs:
             split[d] = "test" if group_of(d) in test_groups else "train"
     return split
+
+
+def allowed_documents(manifest_path) -> set[str]:
+    """Documents du corpus actuel (corpus/manifest.csv). Un document retiré du manifeste
+    (règle de droits de rim : libre partout) disparaît aussi des passages, des questions et des triplets."""
+    with open(manifest_path, encoding="utf-8") as f:
+        return {r["doc_id"] for r in csv.DictReader(f)}
+
+
+def doc_of(element_id: str) -> str:
+    """element_id = '<document_id>:p<page>:<type><i>' -> document_id."""
+    return element_id.split(":p", 1)[0]

@@ -13,6 +13,8 @@ from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+from finetune.dataset import allowed_documents, doc_of  # noqa: E402
 PASSAGES = ROOT / "data" / "corpus" / "passages.jsonl"
 REVIEWS = ROOT / "finetune" / "relectures.jsonl"
 OUT = ROOT / "data" / "triplets"
@@ -21,7 +23,14 @@ OUT = ROOT / "data" / "triplets"
 def main() -> int:
     passages = {p["element_id"]: p for p in map(json.loads, open(PASSAGES, encoding="utf-8"))}
     reviews = {r["id"]: r for r in map(json.loads, open(REVIEWS, encoding="utf-8"))}
-    kept = [r for r in reviews.values() if r["decision"] in ("valide", "corrige") and r["negative_ids"]]
+    allowed = allowed_documents(ROOT / "corpus" / "manifest.csv")
+    kept = []
+    for r in reviews.values():
+        if r["decision"] not in ("valide", "corrige") or doc_of(r["positive_id"]) not in allowed:
+            continue
+        r["negative_ids"] = [n for n in r["negative_ids"] if doc_of(n) in allowed and n in passages]
+        if r["negative_ids"] and r["positive_id"] in passages:
+            kept.append(r)
     files = {s: open(OUT / f"{s}.jsonl", "w", encoding="utf-8") for s in ("train", "test")}
     for r in kept:
         files[r["split"]].write(json.dumps({
