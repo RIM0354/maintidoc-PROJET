@@ -7,6 +7,7 @@ explicite de l'utilisateur, dans une requête séparée. Ces filtres sont une se
 from __future__ import annotations
 
 import logging
+import os
 import re
 import threading
 import time
@@ -15,7 +16,9 @@ from collections import defaultdict, deque
 MAX_QUESTION_CHARS = 2000
 MAX_IMAGE_BYTES = 8 * 1024 * 1024
 REQUESTS_PER_MINUTE = 20
-REQUEST_TIMEOUT_S = 60          # budget d'une demande (hors attente humaine)
+# Budget d'une demande (hors attente humaine) : 60 s selon le cahier des charges. Sur le processeur du PC, le
+# vrai RAG met de 5 à 183 s (mesuré) : MAINTIDOC_TIMEOUT_S permet de l'élargir pour la démo, en le disant.
+REQUEST_TIMEOUT_S = float(os.getenv("MAINTIDOC_TIMEOUT_S", "60"))
 
 _IMAGE_MAGIC = (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"RIFF")   # PNG, JPEG, WEBP (RIFF....WEBP)
 

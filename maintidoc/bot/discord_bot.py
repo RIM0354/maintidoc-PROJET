@@ -15,6 +15,7 @@ Lancement : python -m maintidoc.bot.discord_bot   (DISCORD_BOT_TOKEN lu dans .en
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 from dataclasses import dataclass
@@ -22,7 +23,7 @@ from dataclasses import dataclass
 import discord
 from discord import app_commands
 
-from maintidoc.api.security import MAX_IMAGE_BYTES, load_env_file, setup_logging
+from maintidoc.api.security import MAX_IMAGE_BYTES, REQUEST_TIMEOUT_S, load_env_file, setup_logging
 from maintidoc.bot.telegram_bot import STATUS_LABEL, ApiClient, ApiError
 
 log = logging.getLogger("maintidoc.discord")
@@ -34,6 +35,9 @@ HELP = (
     "`/approve D-xxxx` créer le ticket après relecture · `/cancel D-xxxx` annuler · `/unlink` dissocier"
 )
 LIMIT = 1900   # Discord refuse les messages de plus de 2 000 caractères
+WAIT_NOTICE_S = 8   # au-delà, un message d'attente prévient que le modèle tourne sur processeur
+WAIT_NOTICE = ("⏳ Recherche dans les documents et génération en cours. Le modèle tourne sur le processeur : "
+               "cela peut prendre jusqu'à {budget} s.")
 
 
 def md(text) -> str:
@@ -217,9 +221,18 @@ def build_client(handlers: Handlers):
         view = DraftView(reply.draft["draft_id"], interaction.user.id) if reply.draft else discord.utils.MISSING
         await interaction.followup.send(reply.text, ephemeral=True, view=view)
 
+    async def patient(interaction: discord.Interaction, coro) -> Reply:
+        """Attend la réponse ; si elle tarde, envoie une seule fois un message d'attente (le jeton d'interaction
+        Discord reste valable 15 min)."""
+        task = asyncio.ensure_future(coro)
+        done, _ = await asyncio.wait({task}, timeout=WAIT_NOTICE_S)
+        if not done:
+            await interaction.followup.send(WAIT_NOTICE.format(budget=int(REQUEST_TIMEOUT_S)), ephemeral=True)
+        return await task
+
     async def run(interaction: discord.Interaction, coro):
         await interaction.response.defer(ephemeral=True, thinking=True)   # le workflow peut dépasser 3 s
-        await send(interaction, await coro)
+        await send(interaction, await patient(interaction, coro))
 
     @tree.command(name="start", description="Aide et identifiant Discord")
     async def start(interaction: discord.Interaction):
@@ -245,7 +258,8 @@ def build_client(handlers: Handlers):
             await interaction.response.send_message("Envoyez une image PNG, JPEG ou WEBP de 8 Mo au plus.", ephemeral=True)
             return
         await interaction.response.defer(ephemeral=True, thinking=True)
-        await send(interaction, await handlers.analyze(interaction.user.id, await photo.read(), question))
+        data = await photo.read()
+        await send(interaction, await patient(interaction, handlers.analyze(interaction.user.id, data, question)))
 
     @tree.command(name="history", description="Dernières interventions sur un équipement")
     async def history(interaction: discord.Interaction, equipement: str):

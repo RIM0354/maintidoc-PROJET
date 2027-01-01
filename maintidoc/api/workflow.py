@@ -222,3 +222,20 @@ def build_etape3_demo():
 
     store = MaintenanceStore(tickets_path=os.getenv("MAINTIDOC_TICKETS", "data/mcp/tickets.json"))
     return build_workflow(assistant=_rag_doublure, mcp=McpMemoryClient(store))
+
+
+def build_etape3_reel():
+    """Démo finale : vrai graphe + vrai serveur MCP (en mémoire ou HTTP selon MCP_URL) + VRAI RAG de la partie 1
+    (agent LangChain, BGE, PGVector, Qwen via Ollama). Tables choisies par MAINTIDOC_TABLE_PREFIX / DATABASE_URL.
+
+    MAINTIDOC_WORKFLOW=maintidoc.api.workflow:build_etape3_reel
+    """
+    from maintidoc.workflow import build_workflow
+
+    if os.getenv("MCP_URL"):
+        return build_workflow()
+    from maintidoc.maintenance.store import MaintenanceStore
+    from maintidoc.mcp_client import McpMemoryClient
+
+    store = MaintenanceStore(tickets_path=os.getenv("MAINTIDOC_TICKETS", "data/mcp/tickets.json"))
+    return build_workflow(mcp=McpMemoryClient(store))

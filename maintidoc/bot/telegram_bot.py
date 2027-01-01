@@ -49,7 +49,9 @@ class ApiClient:
 
     def __init__(self, base_url: str, bot_secret: str, transport: httpx.AsyncBaseTransport | None = None,
                  platform: str = "telegram"):
-        self.http = httpx.AsyncClient(base_url=base_url, timeout=75, transport=transport)
+        from maintidoc.api.security import REQUEST_TIMEOUT_S
+
+        self.http = httpx.AsyncClient(base_url=base_url, timeout=REQUEST_TIMEOUT_S + 15, transport=transport)
         self.bot_secret, self.platform = bot_secret, platform
 
     async def _req(self, method: str, path: str, telegram_id: int, **kw) -> dict:

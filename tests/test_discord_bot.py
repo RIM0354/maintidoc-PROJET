@@ -100,3 +100,33 @@ def test_commandes_slash_declarees(env):
     names = {c.name for c in (tree or client._connection._command_tree).get_commands()}
     assert {"start", "ask", "analyze", "history", "tickets", "create_ticket", "approve", "cancel"} <= names
     assert client.intents.message_content is False
+
+
+def test_message_d_attente_si_la_reponse_tarde(env, monkeypatch):
+    """Au-delà de WAIT_NOTICE_S, un seul message d'attente est envoyé avant la réponse."""
+    h, _, _ = env
+    monkeypatch.setattr(bot, "WAIT_NOTICE_S", 0.05)
+    sent = []
+
+    class Followup:
+        async def send(self, text, **kw):
+            sent.append(text)
+
+    class Response:
+        async def defer(self, **kw):
+            pass
+
+    class Inter:
+        user = type("U", (), {"id": DC["u-tech-pompes"]})()
+        followup, response = Followup(), Response()
+
+    async def slow():
+        await asyncio.sleep(0.2)
+        return bot.Reply("réponse")
+
+    client = bot.build_client(h)
+    cmd = client.tree.get_command("start")
+    # on réutilise la logique interne via une commande : remplace le gestionnaire par une réponse lente
+    monkeypatch.setattr(h, "start", lambda uid: slow())
+    asyncio.run(cmd.callback(Inter()))
+    assert len(sent) == 2 and sent[0].startswith("⏳") and sent[1] == "réponse"
