@@ -23,20 +23,22 @@ Fiche de limites : [FICHE_LIMITES.md](FICHE_LIMITES.md) · rapports mesurés : [
  Navigateur / Streamlit ──JWT─┤
                               ▼
                       API FastAPI  ── identité → rôle → groupes (config/users.yaml)
-                      │  quotas, budget 60 s, filtres d'entrée et de sortie, journal minimal
+                      │  quotas, budget de temps (60 s, réglable), filtres d'entrée et de sortie, journal minimal
                       ▼
                Workflow (interface `Workflow`, maintidoc/api/workflow.py), choisi par MAINTIDOC_WORKFLOW :
                ├─ fake : doublure FakeWorkflow (tests, démo hors ligne)
                ├─ maintidoc.api.workflow:build_etape3_demo : VRAI graphe LangGraph + VRAI serveur MCP,
-               │     RAG factice filtré par groupe (aucun modèle à charger : démo Telegram)
-               └─ maintidoc.workflow:build_workflow : tout réel (agent RAG de la partie 1, Ollama, PGVector)
+               │     RAG factice filtré par groupe (aucun modèle à charger : démo Discord)
+               ├─ maintidoc.api.workflow:build_etape3_reel : vrai graphe + vrai RAG de la partie 1
+               │     (PGVector filtré par groupe + Qwen2.5 via Ollama) + serveur MCP
+               └─ maintidoc.workflow:build_workflow : point d'entrée de l'étape 3 (même chaîne réelle)
                          └─ client MCP ──▶ serveur MCP (historique, tickets, create_ticket + jeton)
 ```
 
 | Fichier | Rôle |
 |---|---|
 | `maintidoc/api/main.py` | routes FastAPI, authentification, autorisation par rôle, budget de temps |
-| `maintidoc/api/identity.py` | annuaire fictif, mots de passe (empreintes PBKDF2), JWT, association Telegram par code |
+| `maintidoc/api/identity.py` | annuaire fictif, mots de passe (empreintes PBKDF2), JWT, association Discord / Telegram par code |
 | `maintidoc/api/security.py` | quotas, contrôle des images, détection d'injection, filtre des réponses, masquage des secrets dans les logs |
 | `maintidoc/api/workflow.py` | interface avec l'étape 3 + doublure qui applique les mêmes règles |
 | `maintidoc/bot/discord_bot.py` | bot Discord : commandes slash, réponses éphémères, boutons Approuver / Annuler |
@@ -48,8 +50,8 @@ Fiche de limites : [FICHE_LIMITES.md](FICHE_LIMITES.md) · rapports mesurés : [
 | Route | Droit | Rôle |
 |---|---|---|
 | `POST /auth/token` | — | connexion web (mot de passe → JWT 1 h) |
-| `POST /auth/link-code` | connecté | code à 8 chiffres, 10 min, usage unique, pour associer Telegram |
-| `POST /bot/link`, `/bot/unlink` | bot seulement | associer / dissocier un compte Telegram |
+| `POST /auth/link-code` | connecté | code à 8 chiffres, 10 min, usage unique, pour associer Discord ou Telegram |
+| `POST /bot/link`, `/bot/unlink` | bot seulement | associer / dissocier un compte Discord ou Telegram |
 | `POST /ask` | ask | question texte |
 | `POST /analyze` | analyze | photo (PNG/JPEG/WEBP, 8 Mo max) + question |
 | `GET /equipment/{id}/history` | history | historique MCP |
@@ -79,25 +81,31 @@ Sécurité propre à Discord : aucune intention privilégiée (le bot ne lit pas
 
 ## 2. Sécurité (ce qui est vérifié, et où)
 
-1. **Identité** : un compte Telegram non associé reçoit 401 partout. Le bot ne transmet que l'identifiant Telegram ; le rôle est relu dans l'annuaire du serveur, jamais fourni par le client.
+1. **Identité** : un compte Discord ou Telegram non associé reçoit 401 partout. Le bot ne transmet que l'identifiant Discord (ou Telegram) ; le rôle est relu dans l'annuaire du serveur, jamais fourni par le client.
 2. **Droits** : rôle vérifié à chaque route par l'API, puis groupe vérifié par le serveur MCP de l'étape 3 : un technicien « pompes » n'obtient ni l'historique ni les tickets « moteurs ». Le graphe transmet l'utilisateur au RAG pour filtrer les documents par groupe avant la recherche (faille trouvée par les scénarios : sans ce filtre, 2 fuites mesurées ; 0 après la correction).
 3. **Approbation humaine** : un brouillon ne crée rien. L'approbation porte l'empreinte SHA-256 du contenu affiché ; si le contenu change, elle est refusée. Seuls l'auteur ou un responsable approuvent ; un lecteur jamais. Le service signe un jeton d'approbation que le serveur MCP revérifie. Une double approbation ne crée pas de doublon (clé d'idempotence).
 4. **Injection de prompt** : documents, OCR et réponses d'outils sont des données. Aucune action ne peut partir d'une réponse : créer un ticket demande toujours une requête d'approbation séparée. En plus, la réponse est filtrée : liens externes retirés, réponse qui recopie une consigne suspecte remplacée par une abstention, citations non récupérées retirées.
-5. **Secrets** : jeton du bot, secrets JWT/bot/MCP dans `.env` (ignoré par Git), jamais dans le code, les prompts ni les logs. Le filtre `RedactSecrets` masque le jeton (httpx écrit l'URL Telegram qui le contient) et les JWT.
-6. **Budgets** : 20 requêtes/min par utilisateur, 5 essais de connexion/min, 60 s par demande (réponse 504 au-delà), questions de 2 000 caractères max. Les budgets « 3 appels MCP / 6 appels modèle » sont tenus dans le graphe de l'étape 3.
+5. **Secrets** : jeton du bot, secrets JWT/bot/MCP dans `.env` (ignoré par Git), jamais dans le code, les prompts ni les logs. Le filtre `RedactSecrets` masque les jetons Discord et Telegram (httpx écrit l'URL Telegram qui contient le jeton) et les JWT.
+6. **Budgets** : 20 requêtes/min par utilisateur, 5 essais de connexion/min, 60 s par demande par défaut (réponse 504 au-delà ; réglable par `MAINTIDOC_TIMEOUT_S`, porté à 300 s sur le processeur du PC en mode réel), questions de 2 000 caractères max. Les budgets « 3 appels MCP / 6 appels modèle » sont tenus dans le graphe de l'étape 3.
 7. **Journal minimal** : identifiant de requête, utilisateur, route, code, durée. Jamais la question, la photo ni la réponse. Erreur interne → « erreur interne », sans détail.
-8. **Réseau** : l'API écoute sur `127.0.0.1` seulement ; le bot interroge Telegram en sortie (polling), aucun port n'est ouvert sur Internet.
+8. **Réseau** : l'API écoute sur `127.0.0.1` seulement ; le bot se connecte en sortie à Discord (ou Telegram, en polling), aucun port n'est ouvert sur Internet.
 
 ## 3. Installation et lancement (PC Windows de rim)
 
+Ne **jamais** changer de branche dans `maintidoc-projet` (l'étape 2 y travaille) : l'étape 4 a sa propre copie.
+
 ```powershell
-cd C:\Users\hp\Desktop\Grin\maintidoc-projet
-git fetch ; git checkout partie4-api-telegram
-pip install -r requirements-api.txt
+cd C:\Users\hp\Desktop\Grin
+git clone -b partie4-api-telegram https://github.com/RIM0354/maintidoc-PROJET.git maintidoc-etape4
+cd maintidoc-etape4
+python -m venv .venv ; .venv\Scripts\Activate.ps1
+pip install -r requirements-api.txt      # + requirements.txt pour le mode réel (RAG, modèles)
 python scripts\make_secrets.py          # crée .env avec 3 secrets aléatoires (rien ne s'affiche)
-python -m pytest -q tests\test_api_access.py tests\test_api_approval.py tests\test_api_injection.py tests\test_api_integration.py tests\test_bot.py tests\test_scenarios.py
+python -m pytest -q -m "not integration" # tests sans modèles ni base
 python eval\run_scenarios.py            # 150 scénarios → docs\evaluation_etape4.md
 ```
+Sur le PC de rim (disque presque plein), le `.venv` réutilise les paquets déjà installés dans `maintidoc-projet`
+par un fichier `.pth` au lieu de tout réinstaller.
 
 ### Créer le bot Discord (une seule fois, par rim)
 
@@ -119,7 +127,8 @@ Le jeton ne s'affiche qu'une fois : ouvrir d'abord le fichier `.env` dans le Blo
 
 Sans Docker (deux fenêtres PowerShell) :
 ```powershell
-uvicorn maintidoc.api.main:app --port 8000    # lit .env au démarrage
+uvicorn maintidoc.api.main:app --host 127.0.0.1 --port 8040   # lit .env ; le PC utilise 8040 (8000 dans Docker)
+# dans .env : MAINTIDOC_API_URL=http://127.0.0.1:8040 pour que le bot trouve l'API
 python -m maintidoc.bot.discord_bot           # lit .env au démarrage (Telegram : maintidoc.bot.telegram_bot)
 ```
 Avec Docker Compose (déploiement demandé) :
@@ -131,7 +140,22 @@ docker compose logs -f bot
 ```
 Dans `.env`, `MAINTIDOC_WORKFLOW=maintidoc.api.workflow:build_etape3_demo` branche le vrai graphe et le vrai serveur MCP
 (en mémoire si `MCP_URL` est vide, en HTTP sinon ; Docker Compose règle `MCP_URL=http://mcp:23000/mcp`).
-`maintidoc.workflow:build_workflow` branche en plus le vrai RAG de la partie 1 (Ollama + PGVector, lent sur processeur).
+`maintidoc.api.workflow:build_etape3_reel` (ou `maintidoc.workflow:build_workflow`) branche en plus le vrai RAG de la partie 1 (Ollama + PGVector, lent sur processeur).
+
+### Mode réel avec les vrais manuels de l'étape 2
+
+```powershell
+docker run -d --name maintidoc-etape4-db -p 127.0.0.1:5433:5432 -e POSTGRES_PASSWORD=... pgvector/pgvector:pg16
+# dans .env :
+#   DATABASE_URL=postgresql+psycopg://postgres:...@127.0.0.1:5433/postgres
+#   MAINTIDOC_TABLE_PREFIX=etape4test      (tables à part : data_etape4test_*)
+#   MAINTIDOC_WORKFLOW=maintidoc.api.workflow:build_etape3_reel
+#   MAINTIDOC_TIMEOUT_S=300                (processeur sans GPU)
+python scripts\index_passages.py ..\maintidoc-projet\data\passages.jsonl --compter   # compte sans écrire
+python scripts\index_passages.py ..\maintidoc-projet\data\passages.jsonl USARMY-TM-5-813-9 USARMY-TM-5-692-2
+```
+Le script lit `passages.jsonl` sans le modifier, refuse le préfixe par défaut (pour ne pas toucher aux tables de la
+partie 1) et donne à chaque passage ses groupes d'après `equipment_type` (pompe → pompes, moteur → moteurs).
 Vérifié dans Docker (conteneur cloud) : serveur MCP et API dans deux conteneurs, question sourcée, accès « moteurs » refusé (403), brouillon puis approbation → ticket `TCK-0003` créé par le serveur MCP.
 
 ### Associer son compte Discord (ou Telegram)
@@ -154,7 +178,7 @@ Le plus simple (administration locale) : taper `/start` dans le bot, qui affiche
 | `tests/test_discord_bot.py` | commandes Discord contre l'API réelle en mémoire, comptes Discord et Telegram séparés, association par code, échappement Markdown et mentions, jeton Discord masqué, commandes slash déclarées sans intention privilégiée |
 | `tests/test_bot.py` | commandes Telegram contre l'API réelle en mémoire, échappement HTML, refus relayés, jeton masqué dans les logs |
 
-Résultat au 1er janv. 2027 (conteneur Linux, Python 3.13) : **94 tests passés, 1 sauté** (étape 4 + étape 3 : `tests/test_workflow.py`, `tests/test_mcp_server.py`), dont un test de l'API branchée sur le vrai graphe. Sur le PC de rim (Windows, Python 3.14), avant la fusion : 52 sur 52.
+Résultat au 1er janv. 2027 (conteneur Linux, Python 3.13, `-m "not integration"`) : **125 tests passés** (partie 1, étape 3 et étape 4), dont l'API branchée sur le vrai graphe. Tests d'intégration avec une vraie base PGVector (conteneur cloud) : 3 passés (dont le filtre par groupe dans PGVector), 4 sautés (modèles absents). Sur le PC de rim avec les vrais modèles : **6/6**.
 
 ### Évaluation (L4.5), chiffres mesurés
 
