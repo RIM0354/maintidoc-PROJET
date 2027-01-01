@@ -18,11 +18,11 @@ from llama_index.core.schema import TextNode
 from llama_index.core.vector_stores.types import VectorStoreQuery
 from PIL import Image
 
-from maintidoc.index import IMAGE_DESC_TABLE, delete_source, get_embed_model, get_vector_store
+from maintidoc.index import IMAGE_DESC_TABLE, TABLE_PREFIX, delete_source, get_embed_model, get_vector_store
 
 CLIP_MODEL = "clip-ViT-B-32"  # open source, image et texte dans le même espace (512 dim)
 CLIP_DIM = 512
-CLIP_TABLE = "maintidoc_images"  # table "data_maintidoc_images"
+CLIP_TABLE = f"{TABLE_PREFIX}_images"  # table "data_maintidoc_images" par défaut
 VISION_MODEL = os.getenv("VISION_MODEL", "qwen2.5vl:3b")  # modèle vision servi par Ollama
 DESCRIBE_PROMPT = (
     "Describe this technical figure or photo in 2-4 sentences: the components, "
