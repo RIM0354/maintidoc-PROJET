@@ -105,10 +105,8 @@ class RateLimiter:
 
 
 class RedactSecrets(logging.Filter):
-    """Masque jetons du bot, JWT et secrets dans tous les journaux (httpx écrit l'URL de l'API Telegram,
-    qui contient le jeton du bot)."""
-    PATTERNS = [re.compile(r"bot\d{6,}:[A-Za-z0-9_-]{20,}"), re.compile(r"\d{6,}:[A-Za-z0-9_-]{30,}"),
-                re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"),
+    """Masque le jeton du bot Discord, les JWT et les secrets dans tous les journaux."""
+    PATTERNS = [re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"),
                 re.compile(r"[MNO][A-Za-z0-9_-]{23,}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27,}"),   # jeton Discord
                 re.compile(r"(?i)(secret|password|token)=\S+")]
 

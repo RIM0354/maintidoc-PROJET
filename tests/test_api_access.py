@@ -16,12 +16,12 @@ def test_sans_identite_tout_est_refuse(client):
 
 
 def test_mauvais_secret_du_bot(client):
-    r = client.post("/ask", json={"question": "pompe"}, headers={"X-Bot-Secret": "faux", "X-Telegram-User": "1001"})
+    r = client.post("/ask", json={"question": "pompe"}, headers={"X-Bot-Secret": "faux", "X-Discord-User": "1001"})
     assert r.status_code == 401
 
 
-def test_compte_telegram_non_associe(client):
-    r = client.post("/ask", json={"question": "pompe"}, headers={"X-Bot-Secret": BOT_SECRET, "X-Telegram-User": "999"})
+def test_compte_discord_non_associe(client):
+    r = client.post("/ask", json={"question": "pompe"}, headers={"X-Bot-Secret": BOT_SECRET, "X-Discord-User": "999"})
     assert r.status_code == 401
 
 
@@ -59,7 +59,7 @@ def test_equipement_inconnu(client):
     assert client.get("/equipment/X-999/history", headers=as_user("u-resp")).status_code == 404
 
 
-def test_jwt_et_association_telegram(monkeypatch):
+def test_jwt_et_association_discord(monkeypatch):
     monkeypatch.setenv("MAINTIDOC_PASSWORD_U_RESP", hash_password("demo-mdp"))
     client, directory = make_client()
     assert client.post("/auth/token", data={"username": "u-resp", "password": "faux"}).status_code == 401
@@ -70,10 +70,10 @@ def test_jwt_et_association_telegram(monkeypatch):
     assert client.get("/me", headers=auth).json()["role"] == "responsable"
     assert client.get("/me", headers={"Authorization": "Bearer " + tok[:-2] + "xx"}).status_code == 401
     code = client.post("/auth/link-code", headers=auth).json()["code"]
-    r = client.post("/bot/link", json={"telegram_id": 5555, "code": code}, headers={"X-Bot-Secret": BOT_SECRET})
+    r = client.post("/bot/link", json={"discord_id": 5555, "code": code}, headers={"X-Bot-Secret": BOT_SECRET})
     assert r.json()["user_id"] == "u-resp"
     # code à usage unique
-    r = client.post("/bot/link", json={"telegram_id": 6666, "code": code}, headers={"X-Bot-Secret": BOT_SECRET})
+    r = client.post("/bot/link", json={"discord_id": 6666, "code": code}, headers={"X-Bot-Secret": BOT_SECRET})
     assert r.status_code == 400
 
 
@@ -99,9 +99,9 @@ def test_budget_de_temps():
 
 def test_association_par_script_relue_sans_redemarrer():
     client, directory = make_client()
-    other = type(directory)(links_file=directory.links_file)    # comme scripts/link_telegram.py
-    other.link_telegram(7777, other.new_link_code(other.get("u-resp")))
+    other = type(directory)(links_file=directory.links_file)    # comme scripts/link_account.py
+    other.link_account(7777, other.new_link_code(other.get("u-resp")))
     import os, time
     os.utime(directory.links_file, (time.time() + 5, time.time() + 5))
-    r = client.get("/me", headers={"X-Bot-Secret": BOT_SECRET, "X-Telegram-User": "7777"})
+    r = client.get("/me", headers={"X-Bot-Secret": BOT_SECRET, "X-Discord-User": "7777"})
     assert r.status_code == 200 and r.json()["user_id"] == "u-resp"

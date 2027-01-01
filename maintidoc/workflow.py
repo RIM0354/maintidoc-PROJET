@@ -373,7 +373,7 @@ def build_graph(assistant: DocumentAssistant, mcp, drafter: TicketDrafter, check
 
 
 # --------------------------------------------------------------------------------------------
-# Service appelé par les interfaces (Streamlit, FastAPI, Telegram de l'étape 4)
+# Service appelé par les interfaces (Streamlit, FastAPI, bot Discord de l'étape 4)
 # --------------------------------------------------------------------------------------------
 def _run(coro):
     """Exécute une coroutine depuis du code synchrone, même si une boucle asyncio tourne déjà."""

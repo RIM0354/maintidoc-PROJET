@@ -1,6 +1,6 @@
 """Bot Discord de MaintiDoc (étape 4, livrable L4.1), avec discord.py et des commandes slash.
 
-Comme le bot Telegram, il ne décide de rien : il relaie les demandes à l'API FastAPI, qui vérifie
+Il ne décide de rien : il relaie les demandes à l'API FastAPI, qui vérifie
 l'identité et les droits. Il s'authentifie avec MAINTIDOC_BOT_SECRET et transmet l'identifiant Discord
 de l'auteur ; un compte Discord non associé n'a accès à rien.
 
@@ -24,7 +24,7 @@ import discord
 from discord import app_commands
 
 from maintidoc.api.security import MAX_IMAGE_BYTES, REQUEST_TIMEOUT_S, load_env_file, setup_logging
-from maintidoc.bot.telegram_bot import STATUS_LABEL, ApiClient, ApiError
+from maintidoc.bot.api_client import STATUS_LABEL, ApiClient, ApiError
 
 log = logging.getLogger("maintidoc.discord")
 
@@ -306,8 +306,7 @@ def main() -> None:
     token = os.getenv("DISCORD_BOT_TOKEN", "")
     if token.count(".") != 2:
         raise SystemExit("DISCORD_BOT_TOKEN absent : mettez-le dans le fichier .env (voir docs/ETAPE4.md).")
-    api = ApiClient(os.getenv("MAINTIDOC_API_URL", "http://localhost:8000"), os.environ["MAINTIDOC_BOT_SECRET"],
-                    platform="discord")
+    api = ApiClient(os.getenv("MAINTIDOC_API_URL", "http://localhost:8000"), os.environ["MAINTIDOC_BOT_SECRET"])
     build_client(Handlers(api)).run(token, log_handler=None)   # log_handler=None : garde nos journaux filtrés
 
 

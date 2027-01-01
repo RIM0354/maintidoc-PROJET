@@ -1,5 +1,5 @@
 # Déploiement LOCAL de MaintiDoc (étape 4). Rien n'est exposé sur Internet :
-# l'API n'écoute que sur 127.0.0.1 et le bot joint Discord (ou Telegram) en sortie, sans port ouvert.
+# l'API n'écoute que sur 127.0.0.1 et le bot joint Discord en sortie, sans port ouvert.
 #   docker compose up -d db                   # partie 1 seule (PGVector)
 #   docker compose up -d --build mcp api bot  # étapes 3 et 4 (lit le fichier .env local)
 # Ollama tourne sur le PC (hors conteneur) : joint via host.docker.internal.
@@ -51,20 +51,6 @@ services:
     build:
       context: .
     command: ["python", "-m", "maintidoc.bot.discord_bot"]
-    env_file: .env
-    environment:
-      MAINTIDOC_API_URL: http://api:8000
-    depends_on:
-      api:
-        condition: service_healthy
-    restart: unless-stopped
-
-  telegram:
-    # Option : bot Telegram (docker compose --profile telegram up -d telegram)
-    profiles: ["telegram"]
-    build:
-      context: .
-    command: ["python", "-m", "maintidoc.bot.telegram_bot"]
     env_file: .env
     environment:
       MAINTIDOC_API_URL: http://api:8000

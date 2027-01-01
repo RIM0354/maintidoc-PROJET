@@ -4,10 +4,10 @@ import asyncio
 import httpx
 import pytest
 
-from api_fixtures import BOT_SECRET, DC, TG, make_client
+from api_fixtures import BOT_SECRET, DC, make_client
 from maintidoc.api.workflow import FakeWorkflow
 from maintidoc.bot import discord_bot as bot
-from maintidoc.bot.telegram_bot import ApiClient
+from maintidoc.bot.api_client import ApiClient
 
 PNG = b"\x89PNG\r\n\x1a\n" + bytes(64)
 
@@ -16,7 +16,7 @@ PNG = b"\x89PNG\r\n\x1a\n" + bytes(64)
 def env():
     wf = FakeWorkflow()
     client, directory = make_client(workflow=wf)
-    api = ApiClient("http://test", BOT_SECRET, transport=httpx.ASGITransport(app=client.app), platform="discord")
+    api = ApiClient("http://test", BOT_SECRET, transport=httpx.ASGITransport(app=client.app))
     return bot.Handlers(api), wf, directory
 
 
@@ -50,10 +50,10 @@ def test_compte_discord_non_associe(env):
     assert "`123`" in run(h.start(123)).text
 
 
-def test_identifiant_telegram_ne_vaut_pas_pour_discord(env):
-    """Le numéro 1001 est associé sur Telegram, pas sur Discord : refusé."""
+def test_compte_discord_non_associe_refuse(env):
+    """Un identifiant Discord inconnu de l'annuaire n'a accès à rien."""
     h, _, _ = env
-    assert "non associé" in run(h.ask(TG["u-tech-pompes"], "pompe")).text
+    assert "non associé" in run(h.ask(123456789, "pompe")).text
 
 
 def test_acces_refuse(env):

@@ -2,7 +2,7 @@ __pycache__/
 .venv/
 .env
 data/images/
-data/telegram_links.json
+data/discord_links.json
 .env.*
 !.env.example
 data/mcp/

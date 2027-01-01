@@ -1,10 +1,10 @@
-"""Identités, rôles et comptes Telegram associés (étape 4, livrable L4.2).
+"""Identités, rôles et comptes Discord associés (étape 4, livrable L4.2).
 
 - L'annuaire (config/users.yaml) donne le rôle et les groupes : c'est le serveur qui fait foi,
   jamais le client (le bot ne peut pas « dire » quel rôle a l'utilisateur).
 - Connexion web : mot de passe -> jeton JWT signé (HS256), valable 1 h.
-- Association Discord ou Telegram : l'utilisateur connecté demande un code à usage unique (10 min) puis
-  le tape dans le bot (/link CODE sur Discord, /start CODE sur Telegram), ou l'administrateur associe le
+- Association Discord : l'utilisateur connecté demande un code à usage unique (10 min) puis
+  le tape dans le bot (/link CODE), ou l'administrateur associe le
   compte en local (scripts/link_account.py). Le bot s'authentifie auprès de l'API avec un secret partagé.
   Un compte de messagerie inconnu n'a accès à rien.
 """
@@ -26,7 +26,7 @@ from maintidoc.api.workflow import User
 
 ROOT = Path(__file__).resolve().parents[2]
 USERS_FILE = Path(os.getenv("MAINTIDOC_USERS_FILE", ROOT / "config" / "users.yaml"))
-LINKS_FILE = Path(os.getenv("MAINTIDOC_LINKS_FILE", ROOT / "data" / "telegram_links.json"))
+LINKS_FILE = Path(os.getenv("MAINTIDOC_LINKS_FILE", ROOT / "data" / "discord_links.json"))
 
 # Actions autorisées par rôle (vérifiées côté serveur à chaque requête)
 PERMISSIONS = {
@@ -83,7 +83,7 @@ class Directory:
             return None
         return self.users[user_id]
 
-    # --- comptes Telegram ---
+    # --- comptes Discord ---
     def new_link_code(self, user: User) -> str:
         code = f"{secrets.randbelow(10**8):08d}"
         with self.lock:
@@ -91,34 +91,33 @@ class Directory:
         return code
 
     @staticmethod
-    def _key(chat_id: int, platform: str = "telegram") -> str:
-        # Telegram : identifiant seul (compatibilité) ; autres messageries : « plateforme:identifiant »
-        return str(chat_id) if platform == "telegram" else f"{platform}:{chat_id}"
+    def _key(discord_id: int) -> str:
+        return f"discord:{discord_id}"
 
-    def link_telegram(self, telegram_id: int, code: str, platform: str = "telegram") -> User | None:
+    def link_account(self, discord_id: int, code: str) -> User | None:
         with self.lock:
             entry = self.codes.pop(code, None)      # usage unique, même en cas d'échec
             if entry is None or entry[1] < time.time():
                 return None
-            self.links[self._key(telegram_id, platform)] = entry[0]
+            self.links[self._key(discord_id)] = entry[0]
             self.links_file.parent.mkdir(parents=True, exist_ok=True)
             self.links_file.write_text(json.dumps(self.links))
             self._mtime = self.links_file.stat().st_mtime
         return self.users[entry[0]]
 
-    def unlink_telegram(self, telegram_id: int, platform: str = "telegram") -> None:
+    def unlink_account(self, discord_id: int) -> None:
         with self.lock:
-            self.links.pop(self._key(telegram_id, platform), None)
+            self.links.pop(self._key(discord_id), None)
             self.links_file.parent.mkdir(parents=True, exist_ok=True)
             self.links_file.write_text(json.dumps(self.links))
 
-    def by_telegram(self, telegram_id: int, platform: str = "telegram") -> User | None:
-        # relit le fichier s'il a été modifié par scripts/link_telegram.py (administration locale)
+    def by_account(self, discord_id: int) -> User | None:
+        # relit le fichier s'il a été modifié par scripts/link_account.py (administration locale)
         if self.links_file.exists() and self.links_file.stat().st_mtime != getattr(self, "_mtime", None):
             with self.lock:
                 self.links = json.loads(self.links_file.read_text())
                 self._mtime = self.links_file.stat().st_mtime
-        uid = self.links.get(self._key(telegram_id, platform))
+        uid = self.links.get(self._key(discord_id))
         return self.users.get(uid) if uid else None
 
 

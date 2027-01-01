@@ -19,11 +19,9 @@ Les schémas sont écrits en Mermaid : GitHub les affiche directement.
 flowchart LR
   subgraph Clients
     D[Bot Discord<br/>discord.py]
-    T[Bot Telegram<br/>option]
     W[Client web<br/>Streamlit + JWT]
   end
   D -- secret du bot + id Discord --> API
-  T -- secret du bot + id Telegram --> API
   W -- JWT --> API
   subgraph Serveur
     API[API FastAPI<br/>identité, rôle, groupes<br/>quotas, filtres, budget 60 s] --> G

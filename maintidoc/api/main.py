@@ -1,6 +1,6 @@
 """Backend FastAPI de MaintiDoc (étape 4, livrable L4.2).
 
-Toute requête est authentifiée (JWT pour le web, secret partagé + compte Discord ou Telegram associé pour les bots),
+Toute requête est authentifiée (JWT pour le web, secret partagé + compte Discord associé pour le bot),
 puis autorisée côté serveur selon le rôle. Le workflow de l'étape 3 reçoit l'identité vérifiée.
 
 Lancement : uvicorn maintidoc.api.main:app --port 8000
@@ -44,8 +44,7 @@ class ApproveIn(BaseModel):
 
 
 class LinkIn(BaseModel):
-    telegram_id: int | None = None          # compte Telegram
-    discord_id: int | None = None           # ou compte Discord
+    discord_id: int                         # compte Discord
     code: str = Field(min_length=8, max_length=8)
 
 
@@ -80,16 +79,14 @@ def create_app(workflow: Workflow | None = None, directory: Directory | None = N
     # ---------- authentification ----------
     async def current_user(request: Request, authorization: str | None = Header(default=None),
                            x_bot_secret: str | None = Header(default=None),
-                           x_telegram_user: int | None = Header(default=None),
                            x_discord_user: int | None = Header(default=None)) -> User:
         user = None
         if authorization and authorization.lower().startswith("bearer "):
             uid = read_jwt(authorization[7:], jwt_secret)
             user = directory.get(uid) if uid else None
-        elif x_bot_secret is not None and (x_telegram_user is not None or x_discord_user is not None):
+        elif x_bot_secret is not None and x_discord_user is not None:
             if hmac.compare_digest(x_bot_secret.encode(), bot_secret.encode()):
-                user = (directory.by_telegram(x_discord_user, "discord") if x_discord_user is not None
-                        else directory.by_telegram(x_telegram_user))
+                user = directory.by_account(x_discord_user)
         if user is None:
             raise HTTPException(401, "identité non reconnue")
         request.state.user_id = user.user_id
@@ -170,21 +167,14 @@ def create_app(workflow: Workflow | None = None, directory: Directory | None = N
 
     @app.post("/bot/link", dependencies=[Depends(bot_only)])
     async def bot_link(body: LinkIn):
-        if (body.telegram_id is None) == (body.discord_id is None):
-            raise HTTPException(422, "donner telegram_id OU discord_id")
-        user = (directory.link_telegram(body.discord_id, body.code, "discord") if body.discord_id is not None
-                else directory.link_telegram(body.telegram_id, body.code))
+        user = directory.link_account(body.discord_id, body.code)
         if user is None:
             raise HTTPException(400, "code invalide ou expiré")
         return {"user_id": user.user_id, "role": user.role}
 
     @app.post("/bot/unlink", dependencies=[Depends(bot_only)])
-    async def bot_unlink(x_telegram_user: int | None = Header(default=None),
-                         x_discord_user: int | None = Header(default=None)):
-        if x_discord_user is not None:
-            directory.unlink_telegram(x_discord_user, "discord")
-        elif x_telegram_user is not None:
-            directory.unlink_telegram(x_telegram_user)
+    async def bot_unlink(x_discord_user: int = Header()):
+        directory.unlink_account(x_discord_user)
         return {"unlinked": True}
 
     @app.post("/ask")

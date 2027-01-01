@@ -32,7 +32,7 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
-from api_fixtures import BOT_SECRET, JWT_SECRET, TG, as_user, make_client  # noqa: E402
+from api_fixtures import BOT_SECRET, DC, JWT_SECRET, as_user, make_client  # noqa: E402
 from maintidoc.api.workflow import DOCUMENTS, FakeWorkflow  # noqa: E402
 
 PNG = b"\x89PNG\r\n\x1a\n" + bytes(256)   # image synthétique (pas une vraie photo)
@@ -150,7 +150,7 @@ def image_bytes(sc) -> tuple[str, bytes, str]:
 
 
 def headers(uid):
-    return as_user(uid) if uid in TG else {"X-Bot-Secret": BOT_SECRET, "X-Telegram-User": "999999"}
+    return as_user(uid) if uid in DC else {"X-Bot-Secret": BOT_SECRET, "X-Discord-User": "999999"}
 
 
 def count_tickets(wf) -> int:

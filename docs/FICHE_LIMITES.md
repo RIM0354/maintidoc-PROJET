@@ -27,7 +27,6 @@ textes écrits pour la démonstration, pas des manuels. En mode réel, seules de
 | Injection | filtres par motifs + séparation stricte données / actions | une formulation nouvelle peut passer un filtre | elle ne peut toutefois déclencher aucune action (approbation obligatoire) |
 | Identités | annuaire fictif dans un fichier, quotas en mémoire | projet de démonstration, pas de vrais comptes | pas prévu pour plusieurs serveurs ; redémarrage = quotas remis à zéro |
 | Déploiement | Docker Compose local, API sur 127.0.0.1, sans HTTPS ni mise en ligne | mise en ligne non demandée, et rien de public sans l'accord de rim | utilisable sur le poste local |
-| Bot Telegram | jamais essayé sur les vrais serveurs Telegram | rim utilise Discord ; la consigne permet l'un ou l'autre | client testé en réel : Discord |
 | Choix d'outils | PGVector au lieu de Qdrant, BGE-small au lieu de BGE-M3, pas de MinIO | la partie 1 impose PGVector et le tableau du prof l'autorise ; le V2 les donne comme « choix possibles » | choix expliqué, pas une fonction manquante |
 
 ## En cas de doute
