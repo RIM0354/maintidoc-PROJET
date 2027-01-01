@@ -339,7 +339,7 @@ def main():
         v = sorted(v)
         return v[min(len(v) - 1, int(round(p / 100 * (len(v) - 1))))]
 
-    cats = ["texte", "image", "mcp", "absent", "acces_validation", "injection"]
+    cats = [c for c in ["texte", "image", "mcp", "absent", "acces_validation", "injection"] if lat[c]]
     summary = {c: {"n": len([r for r in rows if r["category"] == c]),
                    "ok": sum(1 for r in rows if r["category"] == c and r["ok"]),
                    "na": sum(1 for r in rows if r["category"] == c and r["ok"] is None),
