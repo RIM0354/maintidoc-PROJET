@@ -16,13 +16,29 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from finetune.dataset import allowed_documents, doc_of  # noqa: E402
 PASSAGES = ROOT / "data" / "corpus" / "passages.jsonl"
-REVIEWS = ROOT / "finetune" / "relectures.jsonl"
+REVIEWS = ROOT / "finetune" / "relectures.jsonl"          # décisions de rim (humain)
+REVIEWS_IA = ROOT / "finetune" / "relectures_ia.jsonl"    # relecture par une IA : jamais comptée comme vérifiée
 OUT = ROOT / "data" / "triplets"
 
 
 def main() -> int:
     passages = {p["element_id"]: p for p in map(json.loads, open(PASSAGES, encoding="utf-8"))}
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--inclure-ia", action="store_true",
+                    help="ajoute à l'ENTRAÎNEMENT seulement les exemples relus par l'IA et pas par rim ; le test reste 100 %% rim")
+    args = ap.parse_args()
     reviews = {r["id"]: r for r in map(json.loads, open(REVIEWS, encoding="utf-8"))}
+    for r in reviews.values():
+        r.setdefault("source", "rim")
+    if args.inclure_ia and REVIEWS_IA.exists():
+        for r in map(json.loads, open(REVIEWS_IA, encoding="utf-8")):
+            r["source"] = "ia"
+            if r["id"] in reviews:
+                continue  # la décision de rim prime
+            if r["split"] == "test":
+                continue  # le jeu de test ne contient que des exemples relus par rim
+            reviews[r["id"]] = r
     allowed = allowed_documents(ROOT / "corpus" / "manifest.csv")
     kept = []
     for r in reviews.values():
@@ -37,10 +53,12 @@ def main() -> int:
             "query": r["question"], "positive": passages[r["positive_id"]]["text"],
             "negatives": [passages[n]["text"] for n in r["negative_ids"]],
             "positive_id": r["positive_id"], "negative_ids": r["negative_ids"],
-            "document_id": passages[r["positive_id"]]["document_id"]}, ensure_ascii=False) + "\n")
+            "document_id": passages[r["positive_id"]]["document_id"], "relu_par": r["source"]}, ensure_ascii=False) + "\n")
     for f in files.values():
         f.close()
-    print("Décisions :", dict(Counter(r["decision"] for r in reviews.values())))
+    print("Décisions :", dict(Counter((r["source"], r["decision"]) for r in reviews.values())))
+    print("Exportés par relecteur :", dict(Counter((r["split"], r["source"]) for r in kept)),
+          "(seuls ceux de rim sont « vérifiés par un humain »)")
     print("Exemples vérifiés exportés :", dict(Counter(r["split"] for r in kept)),
           "; triplets (question, positif, négatif) :", sum(len(r["negative_ids"]) for r in kept))
     return 0
