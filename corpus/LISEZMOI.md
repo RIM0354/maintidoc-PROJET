@@ -16,3 +16,8 @@ officielle et contrôle leur empreinte SHA-256 (`manifest.lock.csv`).
 Limite connue : ces documents sont en anglais, alors que les questions des techniciens sont en
 français. La recherche et le reranker doivent donc être multilingues (BGE-M3, bge-reranker-v2-m3),
 et les questions d'évaluation sont écrites en français.
+
+## Documents écartés
+
+`corpus/exclus.csv` liste les documents testés puis écartés, avec la phrase qui justifie l'exclusion
+(matériel protégé signalé, aucune mention de droits, ou simple autorisation de diffusion).
