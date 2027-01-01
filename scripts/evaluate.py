@@ -99,6 +99,7 @@ def to_markdown(res):
         lines += ["## Photo jointe", "", f"Image : `{p['image']}` · question : {p['question']}", "",
                   f"Description par le modèle vision ({p['duree_description_s']} s) :", "",
                   "> " + p["description"].replace("\n", "\n> "), "",
+                  f"Figures proches selon CLIP (image -> image) : {p['images_proches_clip']}", "",
                   f"Réponse RAG ({p['rag']['duree_s']} s), pages {[s['page'] for s in p['rag']['sources']]} :", "",
                   "> " + p["rag"]["reponse"].replace("\n", "\n> "), ""]
     return "\n".join(lines)
@@ -126,14 +127,18 @@ def main():
         res["questions"].append(q)
 
     if not args.sans_photo and (ROOT / PHOTO[0]).exists():
-        from maintidoc.images import describe_image
+        from maintidoc.images import describe_image, photo_hint, search_similar_images
 
-        print("[photo] description + RAG", flush=True)
+        print("[photo] description + CLIP + RAG", flush=True)
+        path = str(ROOT / PHOTO[0])
         t = time.perf_counter()
-        desc = describe_image(str(ROOT / PHOTO[0]))
+        desc = describe_image(path)
+        similar = search_similar_images(path)
         res["photo"] = {"image": PHOTO[0], "question": PHOTO[1], "description": desc,
                         "duree_description_s": round(time.perf_counter() - t, 1),
-                        "rag": run_rag(pipeline, f"{PHOTO[1]}\n\n[Photo jointe, description automatique : {desc}]")}
+                        "images_proches_clip": [{"page": m["page"], "legende": m.get("caption", ""),
+                                                 "similarite": round(sc, 3)} for sc, m in similar],
+                        "rag": run_rag(pipeline, f"{PHOTO[1]}\n\n{photo_hint(desc, similar)}")}
 
     out = ROOT / "docs"
     out.mkdir(exist_ok=True)

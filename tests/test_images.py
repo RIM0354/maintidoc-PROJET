@@ -31,3 +31,14 @@ def test_sans_modele_vision_il_reste_la_description_clip():
 def test_les_etiquettes_couvrent_les_cas_de_maintenance():
     assert any("control panel" in label for label in CLIP_LABELS)
     assert any("schematic" in label for label in CLIP_LABELS)
+
+
+def test_indice_photo_avec_figures_proches():
+    from maintidoc.images import photo_hint
+
+    hint = photo_hint("An orange indicator light.", [(0.81, {"page": 3, "caption": "Figure 1: The Transformer"})])
+    assert hint.splitlines() == [
+        "[Photo jointe, description automatique : An orange indicator light.]",
+        "[Figures du document les plus proches de la photo (CLIP) : p. 3 Figure 1: The Transformer (similarité 0.81)]",
+    ]
+    assert photo_hint("x", []) == "[Photo jointe, description automatique : x]"

@@ -33,13 +33,14 @@ def get_agent():
 
 
 def photo_context(photo) -> str:
-    """Photo jointe (panneau, voyant...) : le modèle vision la décrit, la description enrichit la question."""
-    from maintidoc.images import describe_image  # import tardif : modèle lourd
+    """Photo jointe (panneau, voyant...) : le modèle vision la décrit et CLIP cherche les figures
+    du document qui lui ressemblent ; les deux enrichissent la question."""
+    from maintidoc.images import describe_image, photo_hint, search_similar_images  # import tardif : modèles lourds
 
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
     path = UPLOAD_DIR / photo.name
     path.write_bytes(photo.getvalue())
-    return describe_image(str(path))
+    return photo_hint(describe_image(str(path)), search_similar_images(str(path)))
 
 
 def clean_table(text: str) -> str:
@@ -90,7 +91,7 @@ with st.sidebar:
     agent_mode = st.toggle("Mode agent (LangChain)", value=True,
                            help="L'agent choisit lui-même ses outils : recherche texte/tableaux ou images.")
     photo = st.file_uploader("Photo à analyser (optionnel)", type=["png", "jpg", "jpeg"],
-                             help="Ex. photo d'un panneau de commande : elle est décrite puis jointe à votre question.")
+                             help="Ex. photo d'un panneau de commande : elle est décrite, comparée aux figures du document (CLIP) puis jointe à votre question.")
     if st.button("Nouvelle conversation", use_container_width=True):
         st.session_state["messages"] = []
         st.rerun()
@@ -118,8 +119,7 @@ if question:
     full_question = question
     if photo:
         with st.spinner("Analyse de la photo..."):
-            description = photo_context(photo)
-        full_question = f"{question}\n\n[Photo jointe, description automatique : {description}]"
+            full_question = f"{question}\n\n{photo_context(photo)}"
         entry["photo"] = str(UPLOAD_DIR / photo.name)
     st.session_state["messages"].append(entry)
     with st.chat_message("user", avatar="🧑‍🔧"):

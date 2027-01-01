@@ -119,3 +119,21 @@ def search_images(query: str, top_k: int = 3) -> list[tuple[float, dict]]:
         VectorStoreQuery(query_embedding=clip_embed_text(query), similarity_top_k=top_k)
     )
     return list(zip(result.similarities or [], [n.metadata for n in result.nodes]))
+
+
+def search_similar_images(path: str, top_k: int = 2) -> list[tuple[float, dict]]:
+    """Recherche image -> image via CLIP : figures du document qui ressemblent à une photo jointe."""
+    result = get_vector_store(CLIP_TABLE, CLIP_DIM).query(
+        VectorStoreQuery(query_embedding=clip_embed_image(path), similarity_top_k=top_k)
+    )
+    return list(zip(result.similarities or [], [n.metadata for n in result.nodes]))
+
+
+def photo_hint(description: str, similar: list[tuple[float, dict]]) -> str:
+    """Texte ajouté à la question quand une photo est jointe : description + figures proches (CLIP)."""
+    hint = f"[Photo jointe, description automatique : {description}]"
+    if similar:
+        figures = "; ".join(f"p. {m['page']} {m.get('caption') or 'image'} (similarité {score:.2f})"
+                            for score, m in similar)
+        hint += f"\n[Figures du document les plus proches de la photo (CLIP) : {figures}]"
+    return hint
