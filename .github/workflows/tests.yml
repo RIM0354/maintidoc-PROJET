@@ -9,6 +9,8 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
+    env:
+      NLTK_DATA: /home/runner/nltk_data
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
@@ -21,6 +23,7 @@ jobs:
           sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -r requirements.txt -r requirements-api.txt
+          python -m nltk.downloader -d "$HOME/nltk_data" stopwords punkt_tab   # données de LlamaIndex
       - name: Tests sans modèles
         run: python -m pytest -q -m "not integration"
       - name: 150 scénarios (doublure et vrai graphe de l'étape 3)
