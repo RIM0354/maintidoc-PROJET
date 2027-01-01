@@ -59,7 +59,7 @@ def test_images_et_scenarios_reels(corpus):
     out = corpus / "img"
     run("extraire_images.py", "--passages", corpus / "passages.jsonl", "--pdf-dir", corpus / "pdf", "--documents",
         "DOC-P", "DOC-M", "--nombre", "4", "--out", out)
-    manifest = [json.loads(l) for l in (out / "manifest.jsonl").read_text().splitlines()]
+    manifest = [json.loads(l) for l in (out / "manifest.jsonl").read_text(encoding="utf-8").splitlines()]
     kinds = [m["kind"] for m in manifest]
     assert kinds.count("photo") == 2 and kinds.count("illisible") == 2 and kinds.count("piege") == 5
     assert all((out / m["image"]).exists() for m in manifest)
@@ -73,7 +73,7 @@ def test_images_et_scenarios_reels(corpus):
     dest = corpus / "scen.yaml"
     run("build_scenarios_reels.py", "--passages", corpus / "passages.jsonl", "--candidats", corpus / "candidats.jsonl",
         "--relectures-ia", corpus / "relectures.jsonl", "--images", out, "--documents", "DOC-P", "DOC-M", "--out", dest)
-    data = yaml.safe_load(dest.read_text())
+    data = yaml.safe_load(dest.read_text(encoding="utf-8"))
     sc = data["scenarios"]
     texte = [s for s in sc if s["category"] == "texte"]
     assert len(texte) == 40 and all(s["expect"]["relevant"] for s in texte)
