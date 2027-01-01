@@ -1,0 +1,27 @@
+{
+  "_avertissement": "DONNÉES FICTIVES créées pour la démonstration de MaintiDoc (étape 3). Aucun équipement, aucune personne, aucune intervention et aucun ticket ne sont réels.",
+  "users": {
+    "u-tech-pompes":  {"name": "Technicien A (fictif)", "role": "technicien",  "groups": ["pompes"]},
+    "u-tech-moteurs": {"name": "Technicien B (fictif)", "role": "technicien",  "groups": ["moteurs"]},
+    "u-resp":         {"name": "Responsable C (fictif)", "role": "responsable", "groups": ["pompes", "moteurs"]},
+    "u-lecteur":      {"name": "Lecteur D (fictif)",    "role": "lecteur",     "groups": ["pompes"]}
+  },
+  "equipments": {
+    "P-101": {"name": "Pompe centrifuge de circulation (fictive)", "group": "pompes",  "site": "Atelier 1 (fictif)"},
+    "P-102": {"name": "Pompe de relevage (fictive)",               "group": "pompes",  "site": "Atelier 2 (fictif)"},
+    "M-201": {"name": "Moteur asynchrone triphasé 7,5 kW (fictif)", "group": "moteurs", "site": "Atelier 1 (fictif)"},
+    "M-202": {"name": "Moteur de ventilateur (fictif)",           "group": "moteurs", "site": "Atelier 3 (fictif)"}
+  },
+  "interventions": [
+    {"id": "INT-0001", "equipment_id": "P-101", "date": "2026-09-14", "type": "préventive", "summary": "Contrôle des vibrations et graissage des paliers (fictif).", "technician": "u-tech-pompes"},
+    {"id": "INT-0002", "equipment_id": "P-101", "date": "2026-11-03", "type": "corrective", "summary": "Fuite à la garniture mécanique, garniture remplacée (fictif).", "technician": "u-tech-pompes"},
+    {"id": "INT-0003", "equipment_id": "P-102", "date": "2026-10-21", "type": "préventive", "summary": "Nettoyage de la crépine d'aspiration (fictif).", "technician": "u-tech-pompes"},
+    {"id": "INT-0004", "equipment_id": "M-201", "date": "2026-08-30", "type": "préventive", "summary": "Mesure d'isolement du bobinage, valeur conforme (fictif).", "technician": "u-tech-moteurs"},
+    {"id": "INT-0005", "equipment_id": "M-201", "date": "2026-12-12", "type": "corrective", "summary": "Échauffement anormal, ventilateur de refroidissement nettoyé (fictif).", "technician": "u-tech-moteurs"},
+    {"id": "INT-0006", "equipment_id": "M-202", "date": "2026-12-02", "type": "préventive", "summary": "Resserrage des connexions du bornier (fictif).", "technician": "u-tech-moteurs"}
+  ],
+  "tickets": [
+    {"id": "TCK-0001", "equipment_id": "M-201", "title": "Voyant orange de surchauffe allumé par intermittence (fictif)", "description": "Signalé par l'équipe de nuit, à surveiller (fictif).", "status": "ouvert", "created_by": "u-tech-moteurs", "created_at": "2026-12-20T08:00:00Z"},
+    {"id": "TCK-0002", "equipment_id": "P-102", "title": "Bruit de cavitation au démarrage (fictif)", "description": "Vérifier le niveau d'aspiration (fictif).", "status": "clos", "created_by": "u-tech-pompes", "created_at": "2026-10-19T10:30:00Z"}
+  ]
+}
