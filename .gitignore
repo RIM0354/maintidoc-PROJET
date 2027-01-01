@@ -6,3 +6,4 @@ data/corpus/
 corpus/candidats_domaine_public.csv
 data/triplets/
 corpus/candidats_metadata.csv
+data/colab/
