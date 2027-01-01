@@ -1,0 +1,5 @@
+# Suivi des évaluations dans MLflow (local, base SQLite) : python eval/run_scenarios.py --mlflow
+# Interface : mlflow ui --backend-store-uri sqlite:///mlflow.db  (paquet complet « mlflow » nécessaire pour l'interface)
+mlflow-skinny==3.19.0
+alembic==1.20.1
+sqlalchemy==2.0.59

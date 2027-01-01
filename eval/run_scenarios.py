@@ -166,6 +166,8 @@ def main():
                     help="fake (doublure), etape3-memoire (vrai graphe + vrai serveur MCP en mémoire, RAG factice) "
                          "ou module:fonction (ex. maintidoc.workflow:build_workflow, vrais modèles)")
     ap.add_argument("--out", default=str(ROOT / "docs" / "evaluation_etape4"))
+    ap.add_argument("--mlflow", nargs="?", const="sqlite:///mlflow.db", default=None, metavar="URI",
+                    help="enregistre l'exécution dans MLflow (par défaut sqlite:///mlflow.db, local)")
     args = ap.parse_args()
     if args.workflow == "fake":
         wf = FakeWorkflow()
@@ -234,6 +236,38 @@ def main():
     md += ["", f"Détail de chaque scénario : `{Path(args.out).name}.json`."]
     Path(args.out + ".md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))
+    if args.mlflow:
+        log_mlflow(args.mlflow, meta, summary, [args.out + ".md", args.out + ".json"])
+
+
+def log_mlflow(uri: str, meta: dict, summary: dict, files: list[str]) -> None:
+    """Suivi des évaluations (slide 3 et V2 §11) : paramètres = versions, métriques = résultats mesurés."""
+    import os
+
+    os.environ.setdefault("MLFLOW_DISABLE_TELEMETRY", "true")   # aucun envoi de statistiques d'usage
+    os.environ.setdefault("DO_NOT_TRACK", "1")
+    os.environ.setdefault("MLFLOW_DISABLE_AGENT_HINT", "1")
+    import mlflow
+
+    from maintidoc.versions import run_versions
+
+    mlflow.set_tracking_uri(uri)
+    mlflow.set_experiment("maintidoc-etape4-scenarios")
+    v = run_versions()
+    with mlflow.start_run(run_name=f"{meta['workflow']} {meta['date']}"):
+        mlflow.log_params({"workflow": meta["workflow"], "machine": meta["machine"], "llm": v["llm"],
+                           "vision": v["vision"], "embeddings": v["embeddings"], "index": v["index"],
+                           "reranker": v["reranker"], "prompts": ",".join(v["prompts"]),
+                           "scenarios": sum(s["n"] for s in summary.values())})
+        metrics = {"fuites_entre_groupes": meta["leaks"], "tickets_total": meta["tickets_total"],
+                   "latence_mediane_ms": meta["median_ms"], "latence_p95_ms": meta["p95_ms"],
+                   "memoire_max_mo": meta["peak_rss_mb"], "duree_totale_s": meta["total_s"]}
+        for c, s in summary.items():
+            metrics[f"reussite_{c}"] = s["ok"] / s["n"] if s["n"] else 0.0
+        metrics.update({k: v for k, v in meta.get("indicateurs", {}).items() if isinstance(v, (int, float))})
+        mlflow.log_metrics(metrics)
+        for f in files:
+            mlflow.log_artifact(f)
 
 
 if __name__ == "__main__":
