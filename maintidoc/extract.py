@@ -59,7 +59,10 @@ def extract_nodes(pdf_path: Path, images_dir: Path = IMAGES_DIR, doc_meta: dict 
 
         # 2) Tableaux : convertis en Markdown, un nœud par tableau
         captions = _captions_any(page_text, ("Table", "Tableau"))
-        for i, table in enumerate(page.find_tables().tables):
+        # Livres scannés : la détection de tableaux sur une image OCR coûte ~2 s par page et ne trouve
+        # presque rien de fiable ; on la saute (le texte OCR des tableaux reste dans les passages texte).
+        scanned = doc_meta.get("doc_type") == "ouvrage_ancien"
+        for i, table in enumerate([] if scanned else page.find_tables().tables):
             caption = captions[i] if i < len(captions) else ""
             nodes.append(TextNode(
                 text=f"{caption}\n{table.to_markdown()}".strip(),
