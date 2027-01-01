@@ -87,3 +87,16 @@ def test_sans_thread_id_chaque_question_a_sa_propre_memoire():
     import inspect
     from maintidoc.agent import MaintiDocAgent
     assert inspect.signature(MaintiDocAgent.ask).parameters["thread_id"].default is None
+
+
+def test_les_groupes_de_l_utilisateur_sont_transmis_a_la_recherche():
+    from maintidoc.agent import MaintiDocAgent
+
+    class P(FakePipeline):
+        def retrieve_kind(self, kind, query, start=1, groups=None):
+            self.calls.append((kind, query, groups))
+            return []
+    agent = MaintiDocAgent.__new__(MaintiDocAgent)
+    agent.pipeline, agent.sources, agent.groups = P({}), [], ["pompes"]
+    agent._find("text", "cavitation")
+    assert agent.pipeline.calls == [("text", "cavitation", ["pompes"])]

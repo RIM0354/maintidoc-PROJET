@@ -55,6 +55,8 @@ class Source:
     score: float | None
     image_path: str | None = None
     caption: str = ""
+    document_id: str | None = None   # manuels de l'étape 2 : identifiant du document et de l'élément cités
+    element_id: str | None = None
 
 
 @dataclass
@@ -96,6 +98,26 @@ def build_context(sources: list[Source]) -> str:
     return "\n\n".join(blocks)
 
 
+def group_filter(groups) -> "MetadataFilters | None":
+    """Filtre PGVector : seuls les passages dont un groupe d'accès (métadonnée « groups ») est celui de
+    l'utilisateur sont récupérés (cahier des charges V2 §4 et §9 : filtrage AVANT la recherche).
+    Un passage sans « groups » n'est alors jamais renvoyé."""
+    import re as _re
+
+    from llama_index.core.vector_stores.types import FilterOperator, MetadataFilter, MetadataFilters
+
+    groups = [g for g in (groups or []) if _re.fullmatch(r"[a-z0-9_-]{1,32}", g)]   # valeurs insérées en SQL
+    if not groups:
+        groups = ["__aucun__"]
+    return MetadataFilters(filters=[MetadataFilter(key="groups", value=groups, operator=FilterOperator.ANY)])
+
+
+def user_groups(user) -> list[str] | None:
+    if user is None:
+        return None
+    return list(user.get("groups") or []) if isinstance(user, dict) else list(getattr(user, "groups", []) or [])
+
+
 class RagPipeline:
     def __init__(self, llm: LLM | None = None, embed_model: BaseEmbedding | None = None, use_clip: bool = True):
         from llama_index.llms.ollama import Ollama
@@ -103,19 +125,25 @@ class RagPipeline:
         self.use_clip = use_clip
         self.embed_model = embed_model or get_embed_model()
         self.llm = llm or Ollama(model=LLM_MODEL, request_timeout=300, temperature=0.1)
-        self.retrievers = {
-            "text": load_index("text", self.embed_model).as_retriever(similarity_top_k=TOP_K["text"]),
-            "table": load_index("table", self.embed_model).as_retriever(similarity_top_k=TOP_K["table"]),
-            "image": load_index("image_description", self.embed_model).as_retriever(similarity_top_k=TOP_K["image"]),
-        }
+        self.indexes = {"text": load_index("text", self.embed_model), "table": load_index("table", self.embed_model),
+                        "image": load_index("image_description", self.embed_model)}
+        self.retrievers = {k: idx.as_retriever(similarity_top_k=TOP_K[k]) for k, idx in self.indexes.items()}
 
-    def retrieve_kind(self, kind: str, question: str, start: int = 1) -> list[Source]:
-        """Récupère les nœuds d'un seul type ("text", "table" ou "image"), numérotés à partir de start."""
+    def _retriever(self, kind: str, groups):
+        if groups is None:
+            return self.retrievers[kind]
+        return self.indexes[kind].as_retriever(similarity_top_k=TOP_K[kind], filters=group_filter(groups))
+
+    def retrieve_kind(self, kind: str, question: str, start: int = 1, groups=None) -> list[Source]:
+        """Récupère les nœuds d'un seul type ("text", "table" ou "image"), numérotés à partir de start.
+        groups : groupes d'accès de l'utilisateur (None = pas de filtre, ex. interface Streamlit locale)."""
         sources = []
-        for i, r in enumerate(self.retrievers[kind].retrieve(question), start=start):
+        for i, r in enumerate(self._retriever(kind, groups).retrieve(question), start=start):
             m = r.node.metadata
-            sources.append(Source(i, kind, m["page"], r.node.text, r.score, m.get("image_path"), m.get("caption", "")))
-        if kind == "image" and self.use_clip:
+            sources.append(Source(i, kind, m["page"], r.node.text, r.score, m.get("image_path"), m.get("caption", ""),
+                                  m.get("document_id"), m.get("element_id")))
+        # la table CLIP n'a pas de groupes d'accès : pas de recherche CLIP quand on filtre par groupe
+        if kind == "image" and self.use_clip and groups is None:
             sources += self._clip_images(question, {s.image_path for s in sources}, start + len(sources))
         return sources
 
@@ -127,15 +155,15 @@ class RagPipeline:
         return [Source(start + i, "image", m["page"], m.get("description") or m.get("caption", ""), score,
                        m["image_path"], m.get("caption", "")) for i, (score, m) in enumerate(hits)]
 
-    def retrieve(self, question: str) -> list[Source]:
+    def retrieve(self, question: str, groups=None) -> list[Source]:
         """Récupération contextuelle : texte, puis tableaux, puis images, numérotés à la suite."""
         sources: list[Source] = []
         for kind in ("text", "table", "image"):
-            sources += self.retrieve_kind(kind, question, start=len(sources) + 1)
+            sources += self.retrieve_kind(kind, question, start=len(sources) + 1, groups=groups)
         return sources
 
-    def answer(self, question: str) -> Answer:
-        sources = self.retrieve(question)
+    def answer(self, question: str, user=None) -> Answer:
+        sources = self.retrieve(question, groups=user_groups(user))
         prompt = PROMPT.format(context=build_context(sources), question=question)
         first = Answer(self.llm.complete(prompt).text.strip(), sources)
         return enforce_citations(first, lambda prev: self.llm.complete(prompt + CITE_REMINDER.format(previous=prev)).text)

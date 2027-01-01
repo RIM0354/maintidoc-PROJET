@@ -103,7 +103,7 @@ def to_output(out: Any, image_ignored: bool = False) -> dict:
         return out
     sources = getattr(out, "cited", lambda: [])() or getattr(out, "sources", [])
     ref = lambda s: {"document_id": getattr(s, "document_id", None) or "document", "page": s.page,
-                     "element_id": f"{s.type}-{s.ref}"}
+                     "element_id": getattr(s, "element_id", None) or f"{s.type}-{s.ref}"}
     citations = [ref(s) for s in sources]
     uncertainties = ["Photo jointe non analysée par ce RAG (le VLM arrive avec l'étape 2)."] if image_ignored else []
     return {"status": "answered" if citations else "abstained", "answer": out.text, "citations": citations,
