@@ -95,3 +95,13 @@ def test_budget_de_temps():
 
     client, _ = make_client(workflow=Lent(), timeout_s=0.1)
     assert client.post("/ask", json={"question": "pompe"}, headers=as_user("u-resp")).status_code == 504
+
+
+def test_association_par_script_relue_sans_redemarrer():
+    client, directory = make_client()
+    other = type(directory)(links_file=directory.links_file)    # comme scripts/link_telegram.py
+    other.link_telegram(7777, other.new_link_code(other.get("u-resp")))
+    import os, time
+    os.utime(directory.links_file, (time.time() + 5, time.time() + 5))
+    r = client.get("/me", headers={"X-Bot-Secret": BOT_SECRET, "X-Telegram-User": "7777"})
+    assert r.status_code == 200 and r.json()["user_id"] == "u-resp"

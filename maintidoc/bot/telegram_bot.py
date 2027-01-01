@@ -148,7 +148,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         except ApiError as e:
             await update.message.reply_text("Code invalide ou expiré." if e.status == 400 else "Association impossible.")
         return
-    await update.message.reply_text(HELP)
+    await update.message.reply_text(f"Votre identifiant Telegram : {update.effective_user.id}\n"
+                                    "Pour associer ce compte : code obtenu sur l'application web (/start CODE), "
+                                    "ou par l'administrateur avec scripts/link_telegram.py.\n\n" + HELP)
 
 
 async def help_cmd(update, context):

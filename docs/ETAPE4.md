@@ -98,6 +98,9 @@ Pour le vrai workflow de l'étape 3, mettre `MAINTIDOC_WORKFLOW=maintidoc.workfl
 
 ### Associer son compte Telegram
 
+Le plus simple (administration locale) : taper `/start` dans le bot, qui affiche votre identifiant Telegram, puis
+`python scripts\link_telegram.py u-tech-pompes VOTRE_ID`. Autre voie, par le web :
+
 1. Se connecter : `POST /auth/token` (page http://127.0.0.1:8000/docs, bouton *Authorize*) avec un utilisateur de démo (mot de passe réglé par `python scripts\hash_password.py u-tech-pompes`, ligne à coller dans `.env`).
 2. `POST /auth/link-code` donne un code à 8 chiffres.
 3. Dans le bot : `/start 12345678`.
@@ -112,7 +115,7 @@ Pour le vrai workflow de l'étape 3, mettre `MAINTIDOC_WORKFLOW=maintidoc.workfl
 | `tests/test_api_integration.py` | parcours complet photo → réponse → clarification → historique → ticket approuvé ; workflow async de l'étape 3 ; erreur interne sans fuite |
 | `tests/test_bot.py` | commandes du bot contre l'API réelle en mémoire, échappement HTML, refus relayés, jeton masqué dans les logs |
 
-Résultat au 1er janv. 2027 (conteneur Linux, Python 3.13) : **51 tests passés**. Image Docker de l'API construite et démarrée : `/health` répond, `/ask` sans identité renvoie 401.
+Résultat au 1er janv. 2027 (conteneur Linux, Python 3.13) : **52 tests passés**. Image Docker de l'API construite et démarrée : `/health` répond, `/ask` sans identité renvoie 401.
 
 ## 5. Ce qui n'a pas été testé
 

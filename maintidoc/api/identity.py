@@ -97,6 +97,7 @@ class Directory:
             self.links[str(telegram_id)] = entry[0]
             self.links_file.parent.mkdir(parents=True, exist_ok=True)
             self.links_file.write_text(json.dumps(self.links))
+            self._mtime = self.links_file.stat().st_mtime
         return self.users[entry[0]]
 
     def unlink_telegram(self, telegram_id: int) -> None:
@@ -106,6 +107,11 @@ class Directory:
             self.links_file.write_text(json.dumps(self.links))
 
     def by_telegram(self, telegram_id: int) -> User | None:
+        # relit le fichier s'il a été modifié par scripts/link_telegram.py (administration locale)
+        if self.links_file.exists() and self.links_file.stat().st_mtime != getattr(self, "_mtime", None):
+            with self.lock:
+                self.links = json.loads(self.links_file.read_text())
+                self._mtime = self.links_file.stat().st_mtime
         uid = self.links.get(str(telegram_id))
         return self.users.get(uid) if uid else None
 
