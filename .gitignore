@@ -3,3 +3,4 @@ __pycache__/
 .env
 data/images/
 data/corpus/
+corpus/candidats_domaine_public.csv

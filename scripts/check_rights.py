@@ -22,7 +22,8 @@ KEYWORDS = re.compile(
     r"not subject to copyright|reprinted|with permission|avec l'autorisation|extrait)", re.I)
 # Clauses fortes, cherchées dans TOUT le document (la clause WEG est dans les « Remarques », pas forcément au début)
 STRONG = re.compile(r"(reproduction (totale|partielle|total)|tous droits réservés|all rights reserved|"
-                    r"not subject to copyright|domaine public|public domain|creative commons|licence ouverte)", re.I)
+                    r"not subject to copyright|domaine public|public domain|creative commons|licence ouverte|"
+                    r"copyright|©|reprinted|with permission|courtesy of|avec l'autorisation)", re.I)
 # Fabricants dont un extrait inséré (non couvert par la licence du document) doit être signalé
 THIRD_PARTY = re.compile(r"\b(KSB|Grundfos|Wilo|Leroy[- ]Somer|Nidec|ABB|Siemens|Schneider|SEW|Flowserve|Xylem)\b", re.I)
 
