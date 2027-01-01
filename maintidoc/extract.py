@@ -13,6 +13,8 @@ from llama_index.core.schema import TextNode
 IMAGES_DIR = Path("data/images")
 CAPTION_RE = r"^{kind}\s+(\d+)\s*[:\-–].*"
 MIN_IMAGE_SIDE = 80  # px : en dessous, c'est un logo ou une icône (fréquent dans les manuels constructeurs)
+MAX_PAGE_COVER = 0.8  # une image qui couvre plus de 80 % de la page est le scan de la page entière (livres anciens) :
+                      # son texte est déjà dans la couche OCR, la garder remplirait le disque (~2 Mo par page)
 
 
 def _captions(page_text: str, kind: str) -> list[str]:
@@ -67,7 +69,11 @@ def extract_nodes(pdf_path: Path, images_dir: Path = IMAGES_DIR, doc_meta: dict 
         # 3) Images : sauvegardées sur disque, indexées via leur légende
         captions = _captions_any(page_text, ("Figure", "Fig."))
         kept = 0
+        page_area = abs(page.rect)
         for info in page.get_images(full=True):
+            rects = page.get_image_rects(info[0])
+            if rects and page_area and max(abs(r & page.rect) for r in rects) / page_area > MAX_PAGE_COVER:
+                continue
             pix = pymupdf.Pixmap(doc, info[0])
             if min(pix.width, pix.height) < MIN_IMAGE_SIDE:
                 continue
