@@ -17,7 +17,11 @@ from maintidoc.budget import BudgetExceeded, charge, remaining
 from maintidoc.prompts import load_prompt
 
 MARK_RE = re.compile(r"\[(\d+)\]")
-NUM_RE = re.compile(r"(?<![\w\[])(\d+(?:[.,]\d+)?)(?![\w\]])")
+# nombre isolé : pas collé à une lettre, un crochet, un tiret ou une barre (« TM 5-692-2 », « P-101 », « 3/4 »)
+NUM_RE = re.compile(r"(?<![\w\[\-/])(\d+(?:[.,]\d+)?)(?![\w\]\-/]|[.,]\d)")
+LIST_RE = re.compile(r"(?m)^\s*\d+[.)]\s")                        # « 1. », « 2) » en début de ligne
+DOC_RE = re.compile(r"\b(?:TM|FM|NAVEDTRA|USARMY)[\s-]*[\dA-Z][\w-]*", re.IGNORECASE)   # identifiants de manuels
+WORDS = {w: str(i) for i, w in enumerate("zero one two three four five six seven eight nine ten eleven twelve".split())}
 SENT_RE = re.compile(r"(?<=[.!?])\s+|\n+")
 PASSAGE_CHARS = 900
 
@@ -37,9 +41,15 @@ def claims(answer: str) -> list[tuple[str, list[int]]]:
 
 
 def numbers_of(text: str) -> set[str]:
-    text = MARK_RE.sub(" ", text)
+    text = DOC_RE.sub(" ", LIST_RE.sub(" ", MARK_RE.sub(" ", text)))
     text = re.sub(r"\(p\.\s*\d+\)|\bp\.\s*\d+|\bpage\s+\d+", " ", text, flags=re.IGNORECASE)  # pages citées
     return {_norm(n) for n in NUM_RE.findall(text)}
+
+
+def passage_numbers(text: str) -> set[str]:
+    """Nombres d'un passage, y compris écrits en lettres anglaises (« three » = 3) et collés à une unité."""
+    nums = {_norm(x) for x in re.findall(r"\d+(?:[.,]\d+)?", text)}
+    return nums | {WORDS[w] for w in re.findall(r"[a-z]+", text.lower()) if w in WORDS}
 
 
 def rule_check(answer: str, passages: dict[int, str]) -> dict[int, str]:
@@ -49,8 +59,7 @@ def rule_check(answer: str, passages: dict[int, str]) -> dict[int, str]:
         nums = numbers_of(sentence)
         if not nums:
             continue
-        known = set().union(*(numbers_of(passages.get(r, "")) | {_norm(x) for x in NUM_RE.findall(passages.get(r, ""))}
-                              for r in refs))
+        known = set().union(*(passage_numbers(passages.get(r, "")) for r in refs))
         missing = nums - known
         if missing:
             for r in refs:

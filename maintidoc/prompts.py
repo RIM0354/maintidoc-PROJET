@@ -5,7 +5,7 @@ from pathlib import Path
 import yaml
 
 PROMPTS_DIR = Path(__file__).resolve().parent.parent / "prompts"
-USED = ("answer_v1", "visual_analysis_v1", "evidence_check_v1", "ticket_draft_v1")
+USED = ("answer_v2", "visual_analysis_v1", "evidence_check_v1", "ticket_draft_v1")
 
 
 @lru_cache(maxsize=None)

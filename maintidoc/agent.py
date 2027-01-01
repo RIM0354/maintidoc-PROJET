@@ -18,7 +18,7 @@ from maintidoc.budget import langchain_handler
 from maintidoc.prompts import load_prompt
 from maintidoc.rag import LLM_MODEL, Answer, RagPipeline, Source, enforce_citations, user_groups
 
-SYSTEM_PROMPT = load_prompt("answer_v1")["agent_system"].rstrip("\n")   # prompts/answer_v1.yaml
+SYSTEM_PROMPT = load_prompt("answer_v2")["agent_system"].rstrip("\n")   # prompts/answer_v2.yaml
 
 
 class MaintiDocAgent:
@@ -84,7 +84,7 @@ class MaintiDocAgent:
 
         def regenerate(_previous: str) -> str:
             # même fil : l'agent garde ses résultats numérotés et doit seulement les citer
-            again = self.graph.invoke({"messages": [{"role": "user", "content": load_prompt("answer_v1")["agent_retry"]}]}, config)
+            again = self.graph.invoke({"messages": [{"role": "user", "content": load_prompt("answer_v2")["agent_retry"]}]}, config)
             return again["messages"][-1].content
 
         return enforce_citations(Answer(out["messages"][-1].content, list(self.sources)), regenerate)

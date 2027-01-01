@@ -41,6 +41,8 @@ def main():
     ap.add_argument("--scenarios", type=Path, default=ROOT / "eval" / "scenarios_reels.yaml")
     ap.add_argument("--passages", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=ROOT / "docs" / "mesure_recherche_reelle.json")
+    ap.add_argument("--traduire", action="store_true",
+                    help="cherche aussi la traduction anglaise de la question (1 appel Qwen par question), fusion RRF")
     args = ap.parse_args()
     from maintidoc import rag as rag_module
     from maintidoc.rag import RagPipeline
@@ -58,6 +60,9 @@ def main():
             if key in wanted and key not in page_text and len(p.get("text", "")) > 80:
                 page_text[key] = p["text"][:500]
     rag = RagPipeline(use_clip=False)
+    if args.traduire:
+        from maintidoc.rag import make_translator
+        rag.translate = make_translator(rag.llm)
     res, rows = defaultdict(list), []
     for s in sc:
         rel = {(r["document_id"], r["page"]) for r in s["expect"]["relevant"]}

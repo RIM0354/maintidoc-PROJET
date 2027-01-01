@@ -20,8 +20,8 @@ from maintidoc.prompts import load_prompt
 LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:3b")
 TOP_K = {"text": 4, "table": 2, "image": 2}  # nombre de résultats récupérés par type
 
-# Prompts versionnés : prompts/answer_v1.yaml (cahier des charges V2, §7)
-ANSWER_PROMPT = load_prompt("answer_v1")
+# Prompts versionnés : prompts/answer_v2.yaml (cahier des charges V2, §7)
+ANSWER_PROMPT = load_prompt("answer_v2")
 PROMPT = ANSWER_PROMPT["rag"].rstrip("\n")
 
 # Si la réponse n'a aucune marque [n], on redemande une fois ; si elle manque encore, on refuse clairement
@@ -108,11 +108,28 @@ def user_groups(user) -> list[str] | None:
     return list(user.get("groups") or []) if isinstance(user, dict) else list(getattr(user, "groups", []) or [])
 
 
+def make_translator(llm):
+    """Traduit la question en anglais (1 appel modèle, mis en cache) : les manuels et BGE-small sont anglais."""
+    from functools import lru_cache
+
+    @lru_cache(maxsize=256)
+    def translate(question: str) -> str:
+        if not re.search(r"[a-zàâçéèêëîïôûùüÿœ]", question, re.IGNORECASE) or question.isascii() and \
+                not re.search(r"\b(le|la|les|des|une?|quel|quelle|comment|pourquoi)\b", question, re.IGNORECASE):
+            return question   # déjà en anglais (ou sans texte) : aucun appel
+        charge("traduction de la question")
+        out = llm.complete(ANSWER_PROMPT["translate"].format(question=question)).text.strip()
+        return out.splitlines()[0][:300] if out else question
+    return translate
+
+
 class RagPipeline:
-    def __init__(self, llm: LLM | None = None, embed_model: BaseEmbedding | None = None, use_clip: bool = True):
+    def __init__(self, llm: LLM | None = None, embed_model: BaseEmbedding | None = None, use_clip: bool = True,
+                 translate=None):
         from llama_index.llms.ollama import Ollama
 
         self.use_clip = use_clip
+        self.translate = translate   # question -> anglais (manuels en anglais), ou None
         self.embed_model = embed_model or get_embed_model()
         self.llm = llm or Ollama(model=LLM_MODEL, request_timeout=300, temperature=0.1)
         self.indexes = {"text": load_index("text", self.embed_model), "table": load_index("table", self.embed_model),
@@ -124,11 +141,27 @@ class RagPipeline:
             return self.retrievers[kind]
         return self.indexes[kind].as_retriever(similarity_top_k=TOP_K[kind], filters=group_filter(groups))
 
+    def _search(self, kind: str, question: str, groups) -> list:
+        """Résultats bruts ; avec un traducteur, la question ET sa traduction anglaise sont cherchées, puis
+        fusionnées par RRF (les manuels sont en anglais, le modèle d'embeddings aussi)."""
+        retriever = self._retriever(kind, groups)
+        tr = getattr(self, "translate", None)
+        english = tr(question) if tr else None
+        if not english or english.strip().lower() == question.strip().lower():
+            return retriever.retrieve(question)
+        score, node = {}, {}
+        for hits in (retriever.retrieve(english), retriever.retrieve(question)):
+            for rank, r in enumerate(hits, 1):
+                key = getattr(r.node, "node_id", id(r.node))
+                score[key] = score.get(key, 0.0) + 1 / (60 + rank)
+                node.setdefault(key, r)
+        return [node[k] for k in sorted(score, key=score.get, reverse=True)][:TOP_K[kind]]
+
     def retrieve_kind(self, kind: str, question: str, start: int = 1, groups=None) -> list[Source]:
         """Récupère les nœuds d'un seul type ("text", "table" ou "image"), numérotés à partir de start.
         groups : groupes d'accès de l'utilisateur (None = pas de filtre, ex. interface Streamlit locale)."""
         sources = []
-        for i, r in enumerate(self._retriever(kind, groups).retrieve(question), start=start):
+        for i, r in enumerate(self._search(kind, question, groups), start=start):
             m = r.node.metadata
             sources.append(Source(i, kind, m["page"], r.node.text, r.score, m.get("image_path"), m.get("caption", ""),
                                   m.get("document_id"), m.get("element_id")))
@@ -153,6 +186,8 @@ class RagPipeline:
         return sources
 
     def answer(self, question: str, user=None) -> Answer:
+        if getattr(self, "translate", None) is None and os.getenv("MAINTIDOC_TRADUIRE", "0") == "1" and hasattr(self, "llm"):
+            self.translate = make_translator(self.llm)
         sources = self.retrieve(question, groups=user_groups(user))
         prompt = PROMPT.format(context=build_context(sources), question=question)
         charge("réponse")
