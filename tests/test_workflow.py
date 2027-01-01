@@ -225,3 +225,16 @@ def test_utilisateur_objet_et_retrieved(env):
     assert out["retrieved"] == [{"document_id": "TM-5-692-1", "page": 12, "element_id": "text-1"}]
     d = out["ticket_draft"]
     assert svc.approve(User("u-tech-pompes", "technicien", ["pompes"]), d["draft_id"], d["content_hash"])["id"]
+
+
+def test_utilisateur_transmis_au_rag_pour_le_filtrage(tmp_path):
+    """Un assistant qui accepte « user » le reçoit (filtrage par groupe avant la récupération)."""
+    seen = []
+
+    def rag(question, image=None, user=None):
+        seen.append(user["groups"])
+        return {"status": "abstained", "answer": "rien"}
+
+    svc = build_workflow(assistant=rag, mcp=McpMemoryClient(MaintenanceStore(tmp_path / "t.json")))
+    svc.ask(TECH, "Comment purger ?")
+    assert seen == [["pompes"]]
