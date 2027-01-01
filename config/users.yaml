@@ -1,0 +1,16 @@
+# Annuaire FICTIF de MaintiDoc (mêmes identifiants que le serveur MCP de l'étape 3).
+# Aucun mot de passe ici : seulement son empreinte PBKDF2 (scripts/hash_password.py).
+# Les mots de passe de démo se règlent dans .env (jamais dans Git).
+users:
+  u-tech-pompes:
+    role: technicien
+    groups: [pompes]
+  u-tech-moteurs:
+    role: technicien
+    groups: [moteurs]
+  u-resp:
+    role: responsable
+    groups: [pompes, moteurs]
+  u-lecteur:
+    role: lecteur
+    groups: [pompes]

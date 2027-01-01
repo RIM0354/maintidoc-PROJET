@@ -3,6 +3,7 @@
 Assistant destiné aux techniciens de maintenance. Il exploite des manuels, procédures, schémas et photographies pour répondre à des questions techniques avec des références vérifiables, peut consulter l'historique des interventions et préparer un ticket de maintenance (la création effective nécessite une validation humaine).
 
 La branche `main` contient toute la partie 1 (points 1 à 6, interface, tests et note technique).
+La branche `partie4-api-telegram` ajoute l'étape 4 : API FastAPI avec identités et rôles, bot Telegram, Docker Compose, tests de sécurité et 150 scénarios ([docs/ETAPE4.md](docs/ETAPE4.md), [docs/FICHE_LIMITES.md](docs/FICHE_LIMITES.md)).
 Note technique : [docs/NOTE_TECHNIQUE.md](docs/NOTE_TECHNIQUE.md) · résultats réels : [docs/resultats_evaluation.md](docs/resultats_evaluation.md).
 
 ## Plan par étapes (une branche GitHub par étape)

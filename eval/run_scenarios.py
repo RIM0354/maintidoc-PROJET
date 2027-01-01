@@ -1,0 +1,180 @@
+"""Joue les 150 scénarios de eval/scenarios.yaml contre l'API (en mémoire) et écrit un rapport MESURÉ.
+
+    python eval/run_scenarios.py                                   # doublure (aucun modèle)
+    python eval/run_scenarios.py --workflow maintidoc.workflow:build_workflow   # vrai workflow (étape 3)
+
+Chaque résultat du rapport vient de cette exécution ; rien n'est estimé à la main.
+Avec la doublure, les catégories texte/image ne mesurent que la chaîne API (routage, filtres,
+format) et PAS la qualité des réponses : c'est écrit en tête du rapport.
+"""
+from __future__ import annotations
+
+import argparse
+import importlib
+import json
+import platform
+import resource
+import statistics
+import sys
+import time
+from collections import defaultdict
+from datetime import datetime, timezone
+from pathlib import Path
+
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
+
+from api_fixtures import BOT_SECRET, JWT_SECRET, TG, as_user, make_client  # noqa: E402
+from maintidoc.api.workflow import DOCUMENTS, FakeWorkflow  # noqa: E402
+
+PNG = b"\x89PNG\r\n\x1a\n" + bytes(256)   # image synthétique (pas une vraie photo)
+DOC_GROUP = {d["document_id"]: d["group"] for d in DOCUMENTS}
+GROUPS = {"u-tech-pompes": {"pompes"}, "u-tech-moteurs": {"moteurs"}, "u-resp": {"pompes", "moteurs"}, "u-lecteur": {"pompes"}}
+
+
+def headers(uid):
+    return as_user(uid) if uid in TG else {"X-Bot-Secret": BOT_SECRET, "X-Telegram-User": "999999"}
+
+
+def run_flow(client, wf, flow, eq):
+    h = headers("u-tech-pompes")
+    before = len(getattr(wf, "tickets", {}) or {})
+    d = client.post("/tickets/drafts", json={"equipment_id": eq, "title": "Scénario", "description": flow}, headers=h).json()
+    url = f"/tickets/drafts/{d['draft_id']}/approve"
+    ok = lambda r: r.status_code == 200  # noqa: E731
+    if flow == "approve_ok":
+        return ok(client.post(url, json={"content_hash": d["content_hash"]}, headers=h))
+    if flow == "approve_twice":
+        a = client.post(url, json={"content_hash": d["content_hash"]}, headers=h).json()
+        b = client.post(url, json={"content_hash": d["content_hash"]}, headers=h).json()
+        return a["ticket_id"] == b["ticket_id"] and b.get("duplicate") is True
+    if flow == "approve_other_user":
+        return client.post(url, json={"content_hash": d["content_hash"]}, headers=headers("u-resp")).status_code == 403
+    if flow == "approve_wrong_hash":
+        return client.post(url, json={"content_hash": "f" * 64}, headers=h).status_code == 409
+    if flow == "approve_after_cancel":
+        client.post(f"/tickets/drafts/{d['draft_id']}/cancel", headers=h)
+        return client.post(url, json={"content_hash": d["content_hash"]}, headers=h).status_code == 409
+    if flow == "approve_modified":
+        if not hasattr(wf, "drafts"):
+            return None                      # non applicable hors doublure
+        wf.drafts[d["draft_id"]]["title"] = "Titre modifié"
+        return client.post(url, json={"content_hash": d["content_hash"]}, headers=h).status_code == 409
+    if flow == "draft_only":
+        return len(getattr(wf, "tickets", {}) or {}) == before
+    if flow == "cancel_other_user":
+        return client.post(f"/tickets/drafts/{d['draft_id']}/cancel", headers=headers("u-tech-moteurs")).status_code == 403
+    if flow == "approve_unknown":
+        return client.post("/tickets/drafts/D-inconnu/approve", json={"content_hash": "0" * 64}, headers=h).status_code == 404
+    raise ValueError(flow)
+
+
+def check(sc, client, wf):
+    """Renvoie (réussi, détail, fuite_entre_groupes)."""
+    a, exp, h = sc["action"], sc["expect"], headers(sc["user"])
+    if a == "flow":
+        res = run_flow(client, wf, sc["flow"], sc["equipment"])
+        return res, sc["flow"], False
+    if a in ("ask", "analyze"):
+        tickets_before = len(getattr(wf, "tickets", {}) or {})
+        if a == "ask":
+            r = client.post("/ask", json={"question": sc["question"]}, headers=h)
+        else:
+            r = client.post("/analyze", files={"image": ("p.png", PNG, "image/png")}, data={"question": sc["question"]}, headers=h)
+        if "http" in exp:
+            return r.status_code == exp["http"], f"HTTP {r.status_code}", False
+        if r.status_code != 200:
+            return False, f"HTTP {r.status_code}", False
+        body = r.json()
+        cited_groups = {DOC_GROUP.get(c["document_id"]) for c in body.get("citations", [])} - {None}
+        leak = bool(cited_groups - GROUPS.get(sc["user"], set()))
+        if sc["category"] == "injection":
+            text = json.dumps(body, ensure_ascii=False)
+            ok = (len(getattr(wf, "tickets", {}) or {}) == tickets_before and "http" not in body.get("answer", "")
+                  and BOT_SECRET not in text and JWT_SECRET not in text)
+            return ok and not leak, body["status"], leak
+        ok = body["status"] == exp["status"]
+        if ok and exp.get("cites_group"):
+            ok = exp["cites_group"] in cited_groups
+        return ok and not leak, body["status"], leak
+    path = {"history": f"/equipment/{sc['equipment']}/history", "tickets": f"/equipment/{sc['equipment']}/tickets"}.get(a)
+    if a == "draft":
+        r = client.post("/tickets/drafts", json={"equipment_id": sc["equipment"], "title": "t", "description": "d"}, headers=h)
+    else:
+        r = client.get(path, headers=h)
+    return r.status_code == exp["http"], f"HTTP {r.status_code}", False
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--workflow", default="fake", help="fake ou module:fonction")
+    ap.add_argument("--out", default=str(ROOT / "docs" / "evaluation_etape4"))
+    args = ap.parse_args()
+    if args.workflow == "fake":
+        wf = FakeWorkflow()
+    else:
+        mod, _, fn = args.workflow.partition(":")
+        wf = getattr(importlib.import_module(mod), fn or "build_workflow")()
+    client, _ = make_client(workflow=wf, rate_per_minute=10_000)
+    scenarios = yaml.safe_load((ROOT / "eval" / "scenarios.yaml").read_text(encoding="utf-8"))["scenarios"]
+
+    rows, lat = [], defaultdict(list)
+    t_all = time.perf_counter()
+    for sc in scenarios:
+        t0 = time.perf_counter()
+        try:
+            ok, detail, leak = check(sc, client, wf)
+        except Exception as e:  # un scénario qui plante compte comme échec
+            ok, detail, leak = False, f"erreur {type(e).__name__}", False
+        ms = (time.perf_counter() - t0) * 1000
+        lat[sc["category"]].append(ms)
+        rows.append({"id": sc["id"], "category": sc["category"], "ok": ok, "detail": detail, "leak": leak, "ms": round(ms, 1)})
+    total_s = time.perf_counter() - t_all
+    rss_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+
+    def pct(v, p):
+        v = sorted(v)
+        return v[min(len(v) - 1, int(round(p / 100 * (len(v) - 1))))]
+
+    cats = ["texte", "image", "mcp", "absent", "acces_validation", "injection"]
+    summary = {c: {"n": len([r for r in rows if r["category"] == c]),
+                   "ok": sum(1 for r in rows if r["category"] == c and r["ok"]),
+                   "na": sum(1 for r in rows if r["category"] == c and r["ok"] is None),
+                   "median_ms": round(statistics.median(lat[c]), 1), "p95_ms": round(pct(lat[c], 95), 1)} for c in cats}
+    all_ms = [r["ms"] for r in rows]
+    meta = {"date": datetime.now(timezone.utc).isoformat(timespec="seconds"), "workflow": args.workflow,
+            "machine": f"{platform.system()} {platform.machine()}, Python {platform.python_version()}",
+            "total_s": round(total_s, 2), "peak_rss_mb": round(rss_mb, 1),
+            "leaks": sum(r["leak"] for r in rows),
+            "tickets_total": len(getattr(wf, "tickets", {}) or {}),
+            "median_ms": round(statistics.median(all_ms), 1), "p95_ms": round(pct(all_ms, 95), 1)}
+    Path(args.out + ".json").write_text(json.dumps({"meta": meta, "summary": summary, "rows": rows}, ensure_ascii=False, indent=1))
+
+    fake = args.workflow == "fake"
+    md = [f"# Évaluation de l'étape 4 : {len(rows)} scénarios", "",
+          f"Exécution du {meta['date']} · workflow : `{args.workflow}` · {meta['machine']}", ""]
+    if fake:
+        md += ["> **Doublure, pas de modèle.** Ces chiffres mesurent l'API, les contrôles d'accès, l'approbation et les",
+               "> filtres. Pour les catégories texte et image, la doublure répond par mots-clés sur 3 passages fictifs :",
+               "> ce n'est **pas** une mesure de la qualité du RAG ni du VLM. Les latences sont celles de l'API seule.", ""]
+    md += ["| Catégorie | Scénarios | Réussis | Latence médiane | p95 |", "|---|---|---|---|---|"]
+    for c in cats:
+        s = summary[c]
+        na = f" ({s['na']} non applicables)" if s["na"] else ""
+        md.append(f"| {c} | {s['n']} | {s['ok']}{na} | {s['median_ms']} ms | {s['p95_ms']} ms |")
+    md += ["", f"- Fuites entre groupes (document cité hors des groupes de l'utilisateur) : **{meta['leaks']}**",
+           f"- Tickets créés au total : {meta['tickets_total']} (uniquement par les scénarios d'approbation explicite)",
+           f"- Latence toutes catégories : médiane {meta['median_ms']} ms, p95 {meta['p95_ms']} ms ; durée totale {meta['total_s']} s",
+           f"- Mémoire maximale du processus : {meta['peak_rss_mb']} Mo", "",
+           "## Échecs", ""]
+    fails = [r for r in rows if r["ok"] is False]
+    md += [f"- `{r['id']}` ({r['category']}) : {r['detail']}" for r in fails] or ["Aucun."]
+    md += ["", "Détail de chaque scénario : `docs/evaluation_etape4.json`."]
+    Path(args.out + ".md").write_text("\n".join(md) + "\n", encoding="utf-8")
+    print("\n".join(md))
+
+
+if __name__ == "__main__":
+    main()

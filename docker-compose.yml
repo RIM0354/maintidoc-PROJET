@@ -1,3 +1,8 @@
+# Déploiement LOCAL de MaintiDoc (étape 4). Rien n'est exposé sur Internet :
+# l'API n'écoute que sur 127.0.0.1 et le bot joint Telegram en sortie (polling), sans port ouvert.
+#   docker compose up -d db                   # partie 1 seule (PGVector)
+#   docker compose up -d --build api bot      # étape 4 (lit le fichier .env local)
+# Ollama tourne sur le PC (hors conteneur) : joint via host.docker.internal.
 services:
   db:
     image: pgvector/pgvector:pg16
@@ -5,7 +10,41 @@ services:
       POSTGRES_USER: maintidoc
       POSTGRES_PASSWORD: maintidoc
       POSTGRES_DB: maintidoc
-    ports: ["5432:5432"]
+    ports: ["127.0.0.1:5432:5432"]
     volumes: [pgdata:/var/lib/postgresql/data]
+
+  api:
+    build:
+      context: .
+      args:
+        WITH_MODELS: "${WITH_MODELS:-0}"
+    env_file: .env
+    environment:
+      OLLAMA_HOST: http://host.docker.internal:11434
+      DATABASE_URL: postgresql://maintidoc:maintidoc@db:5432/maintidoc
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: [apidata:/app/data]
+    depends_on: [db]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    restart: unless-stopped
+
+  bot:
+    build:
+      context: .
+    command: ["python", "-m", "maintidoc.bot.telegram_bot"]
+    env_file: .env
+    environment:
+      MAINTIDOC_API_URL: http://api:8000
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  apidata:

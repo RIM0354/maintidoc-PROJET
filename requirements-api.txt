@@ -1,0 +1,9 @@
+# Dépendances de l'étape 4 (API + bot), versions vérifiées le 1er janv. 2027 puis figées.
+fastapi==0.170.9
+uvicorn==0.55.0
+python-multipart==0.0.36
+pydantic==2.13.5
+PyJWT==2.15.0
+PyYAML==6.0.3
+httpx==0.28.1
+python-telegram-bot==22.8
