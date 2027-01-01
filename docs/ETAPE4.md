@@ -201,7 +201,8 @@ Bot Discord en ligne sur le PC, API en mode démo (vrai graphe LangGraph + vrai 
 Compte Discord de rim associé à `u-tech-pompes`. Résultats constatés dans Discord :
 - `/ask` : réponse avec une source et sa page (à ce moment, la source de démo portait encore un nom de vrai manuel ; renommée `DEMO-POMPES` ensuite) ;
 - `/history P-101` : historique affiché ; `/history M-201` : **refusé** (hors du groupe de rim) ;
-- `/create_ticket P-101` : brouillon affiché avec les boutons ; clic sur **Approuver** → ticket `TCK-0003` créé, boutons désactivés.
+- `/create_ticket P-101` : brouillon affiché avec les boutons ; clic sur **Approuver** → ticket `TCK-0003` créé, boutons désactivés ;
+- `/tickets P-101` : `TCK-0003` affiché.
 
 ## 5. Ce qui n'a pas été testé
 
