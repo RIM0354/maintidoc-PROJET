@@ -4,7 +4,6 @@ from urllib.parse import urlparse
 
 from llama_index.core import StorageContext, VectorStoreIndex
 from llama_index.core.base.embeddings.base import BaseEmbedding
-from llama_index.embeddings.huggingface import HuggingFaceEmbedding
 from llama_index.vector_stores.postgres import PGVectorStore
 
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://maintidoc:maintidoc@localhost:5432/maintidoc")
@@ -14,6 +13,9 @@ TABLE_NAME = "maintidoc_chunks"  # LlamaIndex crée la table "data_maintidoc_chu
 
 
 def get_embed_model() -> BaseEmbedding:
+    # import tardif : sentence-transformers/torch sont lourds, les tests peuvent s'en passer
+    from llama_index.embeddings.huggingface import HuggingFaceEmbedding
+
     return HuggingFaceEmbedding(model_name=EMBED_MODEL)
 
 
