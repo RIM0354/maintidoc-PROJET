@@ -20,8 +20,16 @@ KEYWORDS = re.compile(
     r"(reproduc\w*|copyright|©|droits? (d'auteur|réservés)|tous droits|all rights reserved|licen[cs]e|"
     r"creative commons|public release|public domain|domaine public|distribution is unlimited|"
     r"not subject to copyright|reprinted|with permission|avec l'autorisation|extrait)", re.I)
+# Clauses fortes, cherchées dans TOUT le document (la clause WEG est dans les « Remarques », pas forcément au début)
+STRONG = re.compile(r"(reproduction (totale|partielle|total)|tous droits réservés|all rights reserved|"
+                    r"not subject to copyright|domaine public|public domain|creative commons|licence ouverte)", re.I)
 # Fabricants dont un extrait inséré (non couvert par la licence du document) doit être signalé
 THIRD_PARTY = re.compile(r"\b(KSB|Grundfos|Wilo|Leroy[- ]Somer|Nidec|ABB|Siemens|Schneider|SEW|Flowserve|Xylem)\b", re.I)
+
+
+def _norm(text: str) -> str:
+    """Recolle les mots coupés en fin de ligne (« repro-\nduction ») et met les espaces à plat."""
+    return " ".join(re.sub(r"-\s*\n\s*", "", text).split())
 
 
 def sentences_with(text: str, pattern: re.Pattern, width: int = 160) -> list[str]:
@@ -35,7 +43,8 @@ def sentences_with(text: str, pattern: re.Pattern, width: int = 160) -> list[str
 def main() -> int:
     rows = list(csv.DictReader(open(LOCK, encoding="utf-8")))
     lines = ["# Relevé des mentions de droits (généré par scripts/check_rights.py)", "",
-             "Extraits cités tels quels, avec la page. Pages lues : les 4 premières et les 2 dernières ;",
+             "Extraits cités tels quels, avec la page. Pages lues : les 4 premières et les 2 dernières, plus les clauses",
+             "explicites (reproduction, domaine public, licence...) cherchées dans tout le document ;",
              "les noms de fabricants tiers sont cherchés dans tout le document.", ""]
     for r in rows:
         doc = pymupdf.open(OUT / r["fichier"])
@@ -46,11 +55,17 @@ def main() -> int:
         lines += [f"- Début de la page 1 : « {first} »"]
         found = False
         for p in pages:
-            for s in sentences_with(doc[p].get_text(), KEYWORDS)[:4]:
+            for s in sentences_with(_norm(doc[p].get_text()), KEYWORDS)[:4]:
                 lines.append(f"- p. {p + 1} : « {s} »")
                 found = True
+        for p in range(n):
+            if p in pages:
+                continue
+            for s in sentences_with(_norm(doc[p].get_text()), STRONG)[:2]:
+                lines.append(f"- p. {p + 1} (clause) : « {s} »")
+                found = True
         if not found:
-            lines.append("- Aucune mention de droits dans les pages lues.")
+            lines.append("- Aucune mention de droits trouvée dans le document.")
         third = {}
         for p in range(n):
             for m in THIRD_PARTY.finditer(doc[p].get_text()):
