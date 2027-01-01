@@ -71,6 +71,8 @@ Code : `maintidoc/rerank.py`.
 Le PC n'a pas de GPU NVIDIA : l'entraînement se fait sur Colab (GPU T4 gratuit), avec
 `finetune/train_reranker_colab.ipynb`. Perte : entropie croisée binaire (bon passage = 1,
 négatif = 0), 2 epochs, taux d'apprentissage 2e-5. Le modèle obtenu tourne ensuite sur le PC.
+Résultat réel du 1er janvier (17 questions d'entraînement, 7 de test) : aucun écart mesurable, car le
+reranker d'origine avait déjà tout juste sur ce petit test. Détails : `docs/resultats_reranker.md`.
 
 ## 7. La mesure (V2 §5 et §10)
 
