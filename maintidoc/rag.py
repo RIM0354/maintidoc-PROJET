@@ -13,30 +13,20 @@ from dataclasses import dataclass, field
 from llama_index.core.base.embeddings.base import BaseEmbedding
 from llama_index.core.llms import LLM
 
+from maintidoc.budget import charge
 from maintidoc.index import get_embed_model, load_index
+from maintidoc.prompts import load_prompt
 
 LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:3b")
 TOP_K = {"text": 4, "table": 2, "image": 2}  # nombre de résultats récupérés par type
 
-PROMPT = """Tu es MaintiDoc, un assistant pour techniciens de maintenance.
-Réponds à la question en utilisant UNIQUEMENT le contexte ci-dessous.
-Cite chaque information avec sa référence, par exemple [1] ou [2].
-Si un tableau ou une image du contexte répond à la question, cite-le aussi.
-Si le contexte ne contient pas la réponse, dis-le clairement au lieu d'inventer.
-Réponds dans la langue de la question (en français si la question est en français).
-
-Contexte :
-{context}
-
-Question : {question}
-Réponse :"""
+# Prompts versionnés : prompts/answer_v1.yaml (cahier des charges V2, §7)
+ANSWER_PROMPT = load_prompt("answer_v1")
+PROMPT = ANSWER_PROMPT["rag"].rstrip("\n")
 
 # Si la réponse n'a aucune marque [n], on redemande une fois ; si elle manque encore, on refuse clairement
 # (jamais de citation ajoutée au hasard). Une abstention (« le contexte ne contient pas... ») n'a pas besoin de citation.
-CITE_REMINDER = ("\n\nATTENTION : ta réponse précédente ne citait aucune référence. Réécris-la en gardant TOUS ses "
-                 "chiffres et faits, et ajoute APRÈS chaque information le numéro du contexte qui la prouve, entre "
-                 "crochets. Exemple : « Le score BLEU est de 28,4 [2]. » (jamais « le score est de [2] »). "
-                 "Si le contexte ne contient pas la réponse, dis-le.\n\nRéponse précédente : {previous}\n\nRéponse corrigée :")
+CITE_REMINDER = ANSWER_PROMPT["cite_reminder"].rstrip("\n")
 REFUSAL = ("Réponse refusée : le modèle n'a cité aucune source vérifiable, même après un second essai. "
            "Reformulez la question ou consultez directement le document.")
 NO_ANSWER_RE = re.compile(r"ne contient pas|ne (trouve|dispose) pas|pas d'information|aucune information|"
@@ -165,5 +155,10 @@ class RagPipeline:
     def answer(self, question: str, user=None) -> Answer:
         sources = self.retrieve(question, groups=user_groups(user))
         prompt = PROMPT.format(context=build_context(sources), question=question)
+        charge("réponse")
         first = Answer(self.llm.complete(prompt).text.strip(), sources)
-        return enforce_citations(first, lambda prev: self.llm.complete(prompt + CITE_REMINDER.format(previous=prev)).text)
+
+        def regenerate(prev: str) -> str:
+            charge("relance citations")
+            return self.llm.complete(prompt + CITE_REMINDER.format(previous=prev)).text
+        return enforce_citations(first, regenerate)

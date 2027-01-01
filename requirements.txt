@@ -16,3 +16,5 @@ langgraph>=1.1.9
 mcp[cli]>=1.27,<2
 langchain-mcp-adapters>=0.2.2
 pyyaml>=6
+# Étape 4 : OCR local des photos (logiciel libre Apache-2.0, modèles ONNX inclus, aucun téléchargement)
+rapidocr-onnxruntime==1.2.3

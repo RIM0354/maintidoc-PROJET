@@ -231,12 +231,16 @@ def build_etape3_reel():
 
     MAINTIDOC_WORKFLOW=maintidoc.api.workflow:build_etape3_reel
     """
+    from maintidoc.evidence import LlmEvidenceChecker
+    from maintidoc.vision import OllamaVision
     from maintidoc.workflow import build_workflow
 
+    # photo : OCR local + VLM qwen2.5vl ; citations : vérifiées par le modèle (prompts/*_v1.yaml)
+    extra = {"vision": OllamaVision(), "checker": LlmEvidenceChecker()}
     if os.getenv("MCP_URL"):
-        return build_workflow()
+        return build_workflow(**extra)
     from maintidoc.maintenance.store import MaintenanceStore
     from maintidoc.mcp_client import McpMemoryClient
 
     store = MaintenanceStore(tickets_path=os.getenv("MAINTIDOC_TICKETS", "data/mcp/tickets.json"))
-    return build_workflow(mcp=McpMemoryClient(store))
+    return build_workflow(mcp=McpMemoryClient(store), **extra)

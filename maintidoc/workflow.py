@@ -2,7 +2,8 @@
 
 Graphe d'états (voir docs/ETAPE3.md pour le schéma) :
 
-    START -> verifier_acces -> repondre (RAG) -> consulter_historique (MCP) -> preparer_ticket
+    START -> verifier_acces -> analyser_image (OCR + VLM, si photo) -> repondre (RAG) -> verifier_citations
+          -> consulter_historique (MCP) -> preparer_ticket
           -> validation_humaine (interrupt)  --approve--> creer_ticket (MCP) -> END
                                    |  ^       --reject--> END (annulé)
                                    +--+ edit : nouveau contenu = nouvelle validation
@@ -15,7 +16,9 @@ Règles clés :
   (content_hash) du brouillon qu'elle a affiché ; si le brouillon a changé, l'approbation est refusée.
   Le service émet alors un jeton d'approbation signé que le SERVEUR MCP revérifie.
 - Idempotence : le serveur MCP ne crée qu'un ticket par (utilisateur, contenu) approuvé.
-- Budget : au plus 3 appels MCP par demande (historique + tickets ouverts + création).
+- Budgets : au plus 3 appels MCP et 6 appels modèle par demande (maintidoc/budget.py).
+- Photo : analysée par le VLM (+ OCR local) AVANT la recherche ; photo illisible -> demande de précision.
+- Citations : chaque citation doit soutenir sa phrase (maintidoc/evidence.py), sinon elle est retirée.
 
 Le RAG reste derrière une interface simple (DocumentAssistant) : on peut brancher le pipeline de la
 partie 1, l'agent LangChain, ou le RAG multimodal avec reranker de l'étape 2 sans toucher au graphe.
@@ -34,6 +37,8 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import Command, interrupt
 from pydantic import BaseModel, Field
 
+from maintidoc.budget import model_budget
+from maintidoc.evidence import verify
 from maintidoc.maintenance.store import WRITE_ROLES
 from maintidoc.mcp_client import BudgetExceeded, McpHttpClient
 from maintidoc.security import content_hash, issue_approval_token
@@ -100,6 +105,8 @@ def to_output(out: Any, image_ignored: bool = False) -> dict:
         out = {"status": "answered", "answer": "", "citations": [], "uncertainties": [],
                "clarification_question": None, "proposed_action": None, **out}
         out.setdefault("retrieved", list(out["citations"]))
+        if image_ignored:
+            out["uncertainties"] = [*out["uncertainties"], "Photo jointe non analysée par cet assistant."]
         return out
     # Seules les sources réellement citées ([n]) deviennent des citations. Ne JAMAIS retomber sur toutes les
     # sources récupérées : ce serait attribuer des pages que la réponse ne cite pas (constaté à l'essai réel :
@@ -113,10 +120,12 @@ def to_output(out: Any, image_ignored: bool = False) -> dict:
     ref = lambda s: {"document_id": getattr(s, "document_id", None) or "document", "page": s.page,
                      "element_id": getattr(s, "element_id", None) or f"{s.type}-{s.ref}"}
     citations = [ref(s) for s in sources]
-    uncertainties = ["Photo jointe non analysée par ce RAG (le VLM arrive avec l'étape 2)."] if image_ignored else []
+    uncertainties = ["Photo jointe non analysée par cet assistant (aucun modèle de vision branché)."] if image_ignored else []
     return {"status": "answered" if citations else "abstained", "answer": out.text, "citations": citations,
             "uncertainties": uncertainties, "clarification_question": None, "proposed_action": None,
-            "retrieved": [ref(s) for s in getattr(out, "sources", [])]}  # tout ce qui a été récupéré
+            "retrieved": [ref(s) for s in getattr(out, "sources", [])],   # tout ce qui a été récupéré
+            # passages cités, pour vérifier qu'ils soutiennent la réponse (retiré avant l'envoi au client)
+            "evidence": [{**ref(s), "ref": s.ref, "text": s.text} for s in sources]}
 
 
 def default_assistant() -> DocumentAssistant:
@@ -184,7 +193,18 @@ class State(TypedDict, total=False):
     decision: dict | None           # décision humaine reçue à la reprise
     ticket: dict | None
     workflow_status: str            # answered, awaiting_approval, ticket_created, cancelled, refused
+    search_question: str | None     # question enrichie par l'analyse de la photo
+    visual: dict | None             # analyse de la photo (VisualAnalysis)
     error: str | None
+
+
+def abstain(reason: str | None) -> dict:
+    out = {"status": "abstained", "answer": "", "citations": [], "uncertainties": [], "clarification_question": None,
+           "proposed_action": None}
+    if reason:
+        out["answer"] = "Pas de réponse sûre : le budget de la demande est atteint."
+        out["uncertainties"] = [reason]
+    return out
 
 
 def make_draft(user_id: str, equipment_id: str, title: str, description: str) -> dict:
@@ -192,7 +212,10 @@ def make_draft(user_id: str, equipment_id: str, title: str, description: str) ->
             "content_hash": content_hash(equipment_id, title, description), "fictif": True}
 
 
-def build_graph(assistant: DocumentAssistant, mcp, drafter: TicketDrafter, checkpointer=None):
+def build_graph(assistant: DocumentAssistant, mcp, drafter: TicketDrafter, checkpointer=None, vision=None,
+                checker=None):
+    """vision : analyseur de photo (maintidoc.vision) ou None ; checker : vérificateur de citations par le
+    modèle (maintidoc.evidence.LlmEvidenceChecker) ou None (règle des chiffres seule)."""
     async def mcp_call(state: State, tool: str, **args) -> tuple[dict, int]:
         calls = state.get("mcp_calls", 0) + 1
         if calls > MAX_MCP_CALLS:
@@ -209,13 +232,48 @@ def build_graph(assistant: DocumentAssistant, mcp, drafter: TicketDrafter, check
             eq = m.group(1).upper() if m else None
         return {"equipment_id": eq, "mcp_calls": 0, "workflow_status": "running", "error": None}
 
-    async def repondre(state: State, config: RunnableConfig) -> dict:
+    async def analyser_image(state: State, config: RunnableConfig) -> dict:
         # La photo passe par la configuration (pas dans l'état sauvegardé par le checkpointer).
-        # Appel synchrone (Ollama, PGVector) déplacé dans un thread pour ne pas bloquer la boucle async.
         image = config.get("configurable", {}).get("image")
+        if image is None or vision is None:
+            return {"search_question": None, "visual": None}
+        try:
+            va = await asyncio.to_thread(vision, image, state["question"])
+        except BudgetExceeded as exc:
+            return {"output": abstain(str(exc)), "workflow_status": "answered"}
+        if not va.readable:
+            out = abstain(None)
+            out.update(status="needs_clarification", clarification_question=va.clarification_question,
+                       uncertainties=list(va.notes))
+            return {"output": out, "visual": va.model_dump(), "workflow_status": "answered"}
+        from maintidoc.vision import enrich_question
+        return {"search_question": enrich_question(state["question"], va), "visual": va.model_dump()}
+
+    async def repondre(state: State, config: RunnableConfig) -> dict:
+        image = config.get("configurable", {}).get("image")
+        visual = state.get("visual")
+        question = state.get("search_question") or state["question"]
+        # Photo déjà analysée par le VLM : l'assistant reçoit la question enrichie, pas les octets.
+        # Appel synchrone (Ollama, PGVector) déplacé dans un thread pour ne pas bloquer la boucle async.
         # L'utilisateur est transmis si l'assistant l'accepte : la recherche peut alors filtrer par groupe
-        out = await asyncio.to_thread(call_assistant, assistant, state["question"], image, state["user"])
-        return {"output": to_output(out)}
+        try:
+            out = await asyncio.to_thread(call_assistant, assistant, question, None if visual else image, state["user"])
+        except BudgetExceeded as exc:
+            return {"output": abstain(str(exc))}
+        # un assistant qui rend un objet Answer (RAG de la partie 1) ne lit pas la photo : on le dit
+        out = to_output(out, image_ignored=image is not None and not visual and not isinstance(out, dict))
+        if visual:
+            out["visual_observations"] = list(visual.get("observations", []))
+            out["uncertainties"] = [*(f"Observation visuelle (non sourcée) : {o}" for o in visual.get("observations", [])[:4]),
+                                    *visual.get("notes", []), *out.get("uncertainties", [])]
+        return {"output": out}
+
+    async def verifier_citations(state: State) -> dict:
+        out = dict(state.get("output") or {})
+        evidence = out.pop("evidence", None) or []
+        if evidence:
+            out = await asyncio.to_thread(verify, out, evidence, checker)
+        return {"output": out}
 
     async def consulter_historique(state: State) -> dict:
         eq = state["equipment_id"]
@@ -282,7 +340,10 @@ def build_graph(assistant: DocumentAssistant, mcp, drafter: TicketDrafter, check
             return END
         if state.get("mode") == "ticket":
             return "consulter_historique"
-        return "repondre"
+        return "analyser_image"
+
+    def after_image(state: State) -> str:
+        return END if state.get("workflow_status") == "answered" else "repondre"
 
     def after_answer(state: State) -> str:
         return "consulter_historique" if state.get("equipment_id") else "preparer_ticket"
@@ -294,14 +355,17 @@ def build_graph(assistant: DocumentAssistant, mcp, drafter: TicketDrafter, check
         return "validation_humaine" if state.get("workflow_status") == "awaiting_approval" else END
 
     g = StateGraph(State)
-    for name, fn in [("verifier_acces", verifier_acces), ("repondre", repondre),
+    for name, fn in [("verifier_acces", verifier_acces), ("analyser_image", analyser_image), ("repondre", repondre),
+                     ("verifier_citations", verifier_citations),
                      ("consulter_historique", consulter_historique), ("preparer_ticket", preparer_ticket),
                      ("creer_ticket", creer_ticket)]:
         g.add_node(name, fn)
     g.add_node("validation_humaine", validation_humaine, destinations=("creer_ticket", "validation_humaine", END))
     g.add_edge(START, "verifier_acces")
-    g.add_conditional_edges("verifier_acces", after_access, ["repondre", "consulter_historique", END])
-    g.add_conditional_edges("repondre", after_answer, ["consulter_historique", "preparer_ticket"])
+    g.add_conditional_edges("verifier_acces", after_access, ["analyser_image", "consulter_historique", END])
+    g.add_conditional_edges("analyser_image", after_image, ["repondre", END])
+    g.add_edge("repondre", "verifier_citations")
+    g.add_conditional_edges("verifier_citations", after_answer, ["consulter_historique", "preparer_ticket"])
     g.add_conditional_edges("consulter_historique", after_history, ["preparer_ticket", END])
     g.add_conditional_edges("preparer_ticket", after_draft, ["validation_humaine", END])
     g.add_edge("creer_ticket", END)
@@ -348,11 +412,11 @@ class MaintiDocService:
     """
 
     def __init__(self, assistant: DocumentAssistant | None = None, mcp=None, drafter: TicketDrafter | None = None,
-                 checkpointer=None):
+                 checkpointer=None, vision=None, checker=None):
         self._assistant = assistant
         self.mcp = mcp or McpHttpClient()
         self.drafter = drafter or RuleTicketDrafter()
-        self.graph = build_graph(self._lazy_assistant, self.mcp, self.drafter, checkpointer)
+        self.graph = build_graph(self._lazy_assistant, self.mcp, self.drafter, checkpointer, vision, checker)
 
     def _lazy_assistant(self, question: str, image: bytes | None = None, user: dict | None = None) -> dict:
         if self._assistant is None:
@@ -372,6 +436,9 @@ class MaintiDocService:
         out["ticket"] = v.get("ticket")
         out["workflow_status"] = "awaiting_approval" if waiting else v.get("workflow_status")
         out["thread_id"] = thread_id
+        out.pop("evidence", None)
+        from maintidoc.versions import run_versions
+        out["versions"] = run_versions()   # modèle, prompts, index, reranker de cette exécution (V2 §7)
         return out
 
     async def _pending_draft(self, draft_id: str) -> dict:
@@ -388,8 +455,11 @@ class MaintiDocService:
         config = {"configurable": {"thread_id": thread_id}}
         state = {"user": user, "mode": "question", "question": question, "equipment_id": None, "draft": None,
                  "decision": None, "ticket": None, "history": [], "open_tickets": []}
-        await self.graph.ainvoke(state, {**config, "configurable": {**config["configurable"], "image": image}})
-        return await self._result(thread_id)
+        with model_budget() as budget:   # 6 appels modèle au plus pour cette demande (V2 §9)
+            await self.graph.ainvoke(state, {**config, "configurable": {**config["configurable"], "image": image}})
+        result = await self._result(thread_id)
+        result["model_calls"] = budget.used
+        return result
 
     async def ahistory(self, user: dict, equipment_id: str) -> list[dict]:
         user = as_user(user)
@@ -476,11 +546,12 @@ class MaintiDocService:
         return _run(self.acancel(user, draft_id))
 
 
-def build_workflow(assistant=None, mcp=None, drafter=None, checkpointer=None, llm_drafter: bool = False):
+def build_workflow(assistant=None, mcp=None, drafter=None, checkpointer=None, llm_drafter: bool = False,
+                   vision=None, checker=None):
     """Point d'entrée. Par défaut : RAG de la partie 1 (agent LangChain), serveur MCP en HTTP,
     rédacteur de ticket à règles. llm_drafter=True : rédaction par Qwen (prompt ticket_draft_v1)."""
     if assistant is not None and (hasattr(assistant, "answer") or hasattr(assistant, "ask")):
         assistant = wrap_assistant(assistant)
     if drafter is None and llm_drafter:
         drafter = LlmTicketDrafter()
-    return MaintiDocService(assistant, mcp, drafter, checkpointer)
+    return MaintiDocService(assistant, mcp, drafter, checkpointer, vision, checker)

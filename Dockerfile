@@ -5,7 +5,9 @@ ARG WITH_MODELS=0
 WORKDIR /app
 COPY requirements.txt requirements-api.txt ./
 RUN pip install --no-cache-dir -r requirements-api.txt \
- && if [ "$WITH_MODELS" = "1" ]; then pip install --no-cache-dir -r requirements.txt; fi
+ && if [ "$WITH_MODELS" = "1" ]; then \
+      apt-get update && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 && rm -rf /var/lib/apt/lists/* \
+      && pip install --no-cache-dir -r requirements.txt; fi   # libgl1 : OpenCV, utilisé par l'OCR local
 COPY maintidoc ./maintidoc
 COPY config ./config
 COPY scripts ./scripts
