@@ -128,6 +128,11 @@ def create_app(workflow: Workflow | None = None, directory: Directory | None = N
         ids = {(r["document_id"], r["page"], r["element_id"]) for r in retrieved} if retrieved is not None else None
         out = security.guard_output(result, ids)
         out.pop("retrieved", None)
+        if out.get("ticket_draft") and out.get("status") != "answered":
+            # constaté à l'essai réel : brouillon prêt mais réponse « pas d'information » -> on dit pourquoi
+            out.setdefault("uncertainties", []).append(
+                "Aucune source documentaire trouvée : le brouillon repose seulement sur votre description et "
+                "l'historique de l'équipement. Relisez-le avant d'approuver.")
         return out
 
     # ---------- routes ----------

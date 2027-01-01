@@ -84,3 +84,15 @@ def test_api_avec_le_vrai_graphe_de_l_etape3(monkeypatch, tmp_path):
     assert again.status_code == 404          # déjà traité : pas de second ticket
     opened = client.get("/equipment/P-101/tickets", headers=h).json()["tickets"]
     assert sum(1 for x in opened if x["title"] == "Cavitation") == 1
+
+
+def test_brouillon_sans_source_est_signale():
+    class Wf(FakeWorkflow):
+        def ask(self, user, question, image=None, thread_id=None):
+            r = super().ask(user, "recette du couscous")
+            r["ticket_draft"] = {"draft_id": "x", "content_hash": "0" * 64, "equipment_id": "P-101",
+                                 "title": "t", "description": "d", "created_by": user.user_id}
+            return r
+    client, _ = make_client(workflow=Wf())
+    r = client.post("/ask", json={"question": "P-101 fuit"}, headers=as_user("u-tech-pompes")).json()
+    assert r["status"] == "abstained" and any("brouillon repose" in u for u in r["uncertainties"])
