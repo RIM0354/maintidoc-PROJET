@@ -36,7 +36,25 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def resolve_archive(url: str) -> str:
+    """https://archive.org/download/<id> -> adresse du PDF de l'item (API de métadonnées d'Internet Archive)."""
+    import json
+
+    ident = url.rstrip("/").split("/")[-1]
+    req = urllib.request.Request(f"https://archive.org/metadata/{ident}", headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=60) as resp:
+        files = json.load(resp).get("files", [])
+    pdfs = [f for f in files if f.get("name", "").lower().endswith(".pdf")]
+    if not pdfs:
+        raise RuntimeError("aucun PDF dans l'item archive.org")
+    # le PDF avec couche texte (OCR) en priorité
+    pdfs.sort(key=lambda f: (f.get("format") != "Text PDF", int(f.get("size") or 0)))
+    return f"https://archive.org/download/{ident}/{urllib.request.quote(pdfs[0]['name'])}"
+
+
 def download(url: str, dest: Path) -> None:
+    if url.startswith("https://archive.org/download/") and not url.lower().endswith(".pdf"):
+        url = resolve_archive(url)
     req = urllib.request.Request(url, headers={"User-Agent": UA})
     with urllib.request.urlopen(req, timeout=120) as resp, open(dest, "wb") as f:
         shutil.copyfileobj(resp, f)
