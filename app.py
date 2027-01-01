@@ -1,9 +1,10 @@
 """Interface Streamlit de MaintiDoc : assistant RAG agentique multimodal (thème futuriste industriel)."""
+import html
 from pathlib import Path
 
 import streamlit as st
 
-from maintidoc.agent import ask, build_agent
+from maintidoc.agent import build_agent
 from maintidoc.ingest import ingest_pdf
 from maintidoc.rag import RagPipeline
 from maintidoc.ui import theme
@@ -41,14 +42,35 @@ def photo_context(photo) -> str:
     return describe_image(str(path))
 
 
-def render_sources(sources) -> None:
+def clean_table(text: str) -> str:
+    """Tableau Markdown extrait du PDF : les retours à la ligne des cellules deviennent « / »."""
+    return text.replace("<br>", " / ")
+
+
+def render_multimodal(sources, cited) -> None:
+    """Réponse multimodale : images et tableaux cités dans la réponse, avec leur page source."""
+    images = [s for s in cited if s.type == "image" and s.image_path and Path(s.image_path).exists()]
+    tables = [s for s in cited if s.type == "table"]
+    if images:
+        st.markdown("###### Images pertinentes")
+        cols = st.columns(min(len(images), 3))
+        for col, s in zip(cols * 3, images):
+            col.image(s.image_path, caption=f"[{s.ref}] page {s.page} · {s.caption or 'image'}")
+    for s in tables:
+        st.markdown(f"###### Tableau pertinent [{s.ref}] · page {s.page}")
+        st.markdown(clean_table(s.text))
+    if sources:
+        st.markdown("###### Sources")
     for s in sources:
         score = f" · score {s.score:.2f}" if s.score is not None else ""
-        with st.expander(f"[{s.ref}] page {s.page}{score}"):
+        with st.expander(f"[{s.ref}] page {s.page} · {s.type}{score}"):
             st.markdown(f'<span class="mdoc-badge b-{s.type}">{s.type}</span>', unsafe_allow_html=True)
             if s.image_path and Path(s.image_path).exists():
                 st.image(s.image_path)
-            st.markdown(f'<div class="mdoc-src">{s.text[:900]}</div>', unsafe_allow_html=True)
+            if s.type == "table":
+                st.markdown(clean_table(s.text))
+            else:
+                st.markdown(f'<div class="mdoc-src">{html.escape(s.text[:900])}</div>', unsafe_allow_html=True)
 
 
 with st.sidebar:
@@ -88,7 +110,7 @@ for m in st.session_state["messages"]:
         st.markdown(m["content"])
         if m.get("photo"):
             st.image(m["photo"], width=240)
-        render_sources(m.get("sources", []))
+        render_multimodal(m.get("sources", []), m.get("cited", []))
 
 question = st.chat_input("Posez votre question technique...") or st.session_state.pop("pending", None)
 if question:
@@ -107,12 +129,12 @@ if question:
     with st.chat_message("assistant", avatar="🤖"):
         with st.spinner("L'agent consulte l'index..." if agent_mode else "Recherche et génération..."):
             if agent_mode:
-                reply = {"role": "assistant", "content": ask(get_agent(), full_question, thread_id="streamlit")}
+                result = get_agent().ask(full_question, thread_id="streamlit")
             else:
                 result = get_pipeline().answer(full_question)
-                reply = {"role": "assistant", "content": result.text, "sources": result.sources}
+        reply = {"role": "assistant", "content": result.text, "sources": result.sources, "cited": result.cited()}
         st.markdown(reply["content"])
-        render_sources(reply.get("sources", []))
+        render_multimodal(reply["sources"], reply["cited"])
     st.session_state["messages"].append(reply)
 
 st.markdown('<div class="mdoc-foot">MaintiDoc ne pilote aucun équipement et ne remplace pas un technicien habilité. '

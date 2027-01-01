@@ -1,53 +1,84 @@
-"""Point 4 : le pipeline RAG construit un contexte numéroté et renvoie la réponse avec ses sources.
+"""Point 4 : récupération séparée (texte, tableaux, images), contexte en rubriques et réponse citée.
 
-Le retriever (PGVector) et le LLM (Qwen) sont remplacés par des doublures : le test vérifie la logique
+Les retrievers (PGVector) et le LLM (Qwen) sont remplacés par des doublures : le test vérifie la logique
 du pipeline, pas la qualité du modèle.
 """
 from types import SimpleNamespace
 
-from maintidoc.rag import PROMPT, RagPipeline
+from maintidoc.rag import PROMPT, Answer, RagPipeline, Source, build_context
+
+
+def hit(text, score, **meta):
+    return SimpleNamespace(node=SimpleNamespace(text=text, metadata=meta), score=score)
 
 
 class FakeRetriever:
+    def __init__(self, hits):
+        self.hits, self.questions = hits, []
+
     def retrieve(self, question):
-        node = lambda text, **meta: SimpleNamespace(node=SimpleNamespace(text=text, metadata=meta))
-        return [
-            SimpleNamespace(score=0.91, **vars(node("We employ h = 8 parallel attention layers.", type="text", page=5))),
-            SimpleNamespace(score=0.55, **vars(node("Figure 2: Multi-Head Attention", type="image", page=4,
-                                                    image_path="data/images/page04_img2.png"))),
-        ]
+        self.questions.append(question)
+        return self.hits
 
 
 class FakeLLM:
-    def __init__(self):
-        self.prompts = []
+    def __init__(self, reply="  Le modèle de base utilise 8 têtes [1], voir la figure [3].  "):
+        self.reply, self.prompts = reply, []
 
     def complete(self, prompt):
         self.prompts.append(prompt)
-        return SimpleNamespace(text="  Le modèle de base utilise 8 têtes [1].  ")
+        return SimpleNamespace(text=self.reply)
 
 
 def make_pipeline():
     pipeline = RagPipeline.__new__(RagPipeline)   # évite la connexion à PGVector et le chargement de BGE
-    pipeline.retriever, pipeline.llm = FakeRetriever(), FakeLLM()
+    pipeline.use_clip = False
+    pipeline.llm = FakeLLM()
+    pipeline.retrievers = {
+        "text": FakeRetriever([hit("We employ h = 8 parallel attention layers.", 0.91, type="text", page=5)]),
+        "table": FakeRetriever([hit("Table 3: Variations | h | 8 |", 0.62, type="table", page=9,
+                                    caption="Table 3: Variations")]),
+        "image": FakeRetriever([hit("Figure 2: Multi-Head Attention\nCLIP: an architecture diagram", 0.55,
+                                    type="image_description", page=4, image_path="data/images/page04_img2.png",
+                                    caption="Figure 2: Multi-Head Attention")]),
+    }
     return pipeline
 
 
-def test_les_sources_sont_numerotees_avec_page_et_type():
-    sources = make_pipeline().retrieve("heads?")
-    assert [(s.ref, s.page, s.type) for s in sources] == [(1, 5, "text"), (2, 4, "image")]
-    assert sources[1].image_path.endswith("page04_img2.png")
+def test_chaque_type_est_cherche_dans_sa_propre_table():
+    pipeline = make_pipeline()
+    sources = pipeline.retrieve("heads?")
+    assert all(r.questions == ["heads?"] for r in pipeline.retrievers.values())
+    assert [(s.ref, s.type, s.page) for s in sources] == [(1, "text", 5), (2, "table", 9), (3, "image", 4)]
+    assert sources[2].image_path.endswith("page04_img2.png") and sources[2].caption.startswith("Figure 2")
     assert sources[0].image_path is None
+
+
+def test_le_contexte_est_range_en_trois_rubriques():
+    context = build_context(make_pipeline().retrieve("heads?"))
+    assert context.index("### Passages texte") < context.index("### Tableaux") < context.index("### Images")
+    assert "[1] (page 5, text)" in context and "[2] (page 9, table)" in context and "[3] (page 4, image)" in context
 
 
 def test_le_prompt_contient_le_contexte_et_la_question():
     pipeline = make_pipeline()
     answer = pipeline.answer("How many heads?")
     prompt = pipeline.llm.prompts[0]
-    assert "[1] (page 5, text)" in prompt and "[2] (page 4, image)" in prompt
+    assert "[1] (page 5, text)" in prompt
     assert prompt.rstrip().endswith("Question : How many heads?\nRéponse :")
-    assert answer.text == "Le modèle de base utilise 8 têtes [1]."
-    assert len(answer.sources) == 2
+    assert answer.text == "Le modèle de base utilise 8 têtes [1], voir la figure [3]."
+    assert len(answer.sources) == 3
+
+
+def test_les_sources_citees_sont_reperees_pour_l_affichage():
+    answer = make_pipeline().answer("How many heads?")
+    assert [(s.ref, s.type) for s in answer.cited()] == [(1, "text"), (3, "image")]
+    assert Answer("Aucune citation.", answer.sources).cited() == []
+
+
+def test_build_context_ignore_les_rubriques_vides():
+    context = build_context([Source(1, "text", 2, "abc", 0.5)])
+    assert "### Tableaux" not in context and "### Images" not in context
 
 
 def test_le_prompt_interdit_d_inventer():
