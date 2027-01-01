@@ -83,3 +83,41 @@ def test_build_context_ignore_les_rubriques_vides():
 
 def test_le_prompt_interdit_d_inventer():
     assert "UNIQUEMENT" in PROMPT and "au lieu d'inventer" in PROMPT
+
+
+class SequenceLLM(FakeLLM):
+    def __init__(self, replies):
+        super().__init__()
+        self.replies = list(replies)
+
+    def complete(self, prompt):
+        self.prompts.append(prompt)
+        return SimpleNamespace(text=self.replies.pop(0))
+
+
+def test_sans_citation_le_modele_est_relance_une_fois():
+    pipeline = make_pipeline()
+    pipeline.llm = SequenceLLM(["Le modèle utilise 8 têtes.", "Le modèle utilise 8 têtes [1]."])
+    answer = pipeline.answer("Combien de têtes ?")
+    assert answer.attempts == 2 and not answer.refused and answer.cited()[0].page == 5
+    assert "ne citait aucune référence" in pipeline.llm.prompts[1]
+
+
+def test_toujours_sans_citation_refus_clair_sans_citation_inventee():
+    pipeline = make_pipeline()
+    pipeline.llm = SequenceLLM(["8 têtes.", "Toujours 8 têtes."])
+    answer = pipeline.answer("Combien de têtes ?")
+    assert answer.refused and answer.cited() == [] and "refusée" in answer.text
+
+
+def test_abstention_sans_citation_acceptee_sans_relance():
+    pipeline = make_pipeline()
+    pipeline.llm = SequenceLLM(["Le contexte ne contient pas cette information."])
+    answer = pipeline.answer("Recette du couscous ?")
+    assert answer.attempts == 1 and not answer.refused and len(pipeline.llm.prompts) == 1
+
+
+def test_reponse_citee_du_premier_coup_pas_de_relance():
+    pipeline = make_pipeline()
+    answer = pipeline.answer("Combien de têtes ?")
+    assert answer.attempts == 1 and len(pipeline.llm.prompts) == 1

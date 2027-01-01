@@ -30,6 +30,17 @@ Contexte :
 Question : {question}
 Réponse :"""
 
+# Si la réponse n'a aucune marque [n], on redemande une fois ; si elle manque encore, on refuse clairement
+# (jamais de citation ajoutée au hasard). Une abstention (« le contexte ne contient pas... ») n'a pas besoin de citation.
+CITE_REMINDER = ("\n\nATTENTION : ta réponse précédente ne citait aucune référence. Réécris-la en citant les "
+                 "numéros du contexte entre crochets, par exemple [1], après chaque information. "
+                 "Si le contexte ne contient pas la réponse, dis-le.\n\nRéponse précédente : {previous}\n\nRéponse corrigée :")
+REFUSAL = ("Réponse refusée : le modèle n'a cité aucune source vérifiable, même après un second essai. "
+           "Reformulez la question ou consultez directement le document.")
+NO_ANSWER_RE = re.compile(r"ne contient pas|ne (trouve|dispose) pas|pas d'information|aucune information|"
+                          r"je ne sais pas|n'est pas (mentionn|indiqu|précis)|does not contain|not (mentioned|provided)|"
+                          r"no information|cannot find", re.IGNORECASE)
+
 SECTION_TITLES = {"text": "Passages texte", "table": "Tableaux", "image": "Images (description CLIP + modèle vision)"}
 
 
@@ -48,11 +59,29 @@ class Source:
 class Answer:
     text: str
     sources: list[Source] = field(default_factory=list)
+    attempts: int = 1          # nombre de générations (2 si une relance a été nécessaire)
+    refused: bool = False      # True : aucune citation après relance, réponse remplacée par un refus
+
+    def is_abstention(self) -> bool:
+        return bool(NO_ANSWER_RE.search(self.text))
 
     def cited(self) -> list[Source]:
         """Sources citées dans la réponse ([n]) : ce sont elles qu'on montre en premier."""
         refs = {int(n) for n in re.findall(r"\[(\d+)\]", self.text)}
         return [s for s in self.sources if s.ref in refs]
+
+
+def enforce_citations(answer: Answer, regenerate) -> Answer:
+    """Garantit qu'une réponse affirmative cite au moins une source récupérée.
+
+    `regenerate(previous_text) -> str` produit un second essai. Sans marque valide après ce second essai,
+    la réponse est remplacée par REFUSAL (refused=True)."""
+    if answer.cited() or answer.is_abstention():
+        return answer
+    second = Answer(regenerate(answer.text).strip(), answer.sources, attempts=2)
+    if second.cited() or second.is_abstention():
+        return second
+    return Answer(REFUSAL, answer.sources, attempts=2, refused=True)
 
 
 def build_context(sources: list[Source]) -> str:
@@ -105,5 +134,6 @@ class RagPipeline:
 
     def answer(self, question: str) -> Answer:
         sources = self.retrieve(question)
-        reply = self.llm.complete(PROMPT.format(context=build_context(sources), question=question))
-        return Answer(reply.text.strip(), sources)
+        prompt = PROMPT.format(context=build_context(sources), question=question)
+        first = Answer(self.llm.complete(prompt).text.strip(), sources)
+        return enforce_citations(first, lambda prev: self.llm.complete(prompt + CITE_REMINDER.format(previous=prev)).text)

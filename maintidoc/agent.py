@@ -14,7 +14,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import tool
 from langgraph.checkpoint.memory import InMemorySaver
 
-from maintidoc.rag import LLM_MODEL, Answer, RagPipeline, Source
+from maintidoc.rag import LLM_MODEL, Answer, RagPipeline, Source, enforce_citations
 
 SYSTEM_PROMPT = """Tu es MaintiDoc, un assistant pour techniciens de maintenance.
 Tu disposes d'outils pour interroger l'index du document :
@@ -69,9 +69,17 @@ class MaintiDocAgent:
 
     def ask(self, question: str, thread_id: str = "default") -> Answer:
         self.sources = []
-        out = self.graph.invoke({"messages": [{"role": "user", "content": question}]},
-                                {"configurable": {"thread_id": thread_id}})
-        return Answer(out["messages"][-1].content, list(self.sources))
+        config = {"configurable": {"thread_id": thread_id}}
+        out = self.graph.invoke({"messages": [{"role": "user", "content": question}]}, config)
+
+        def regenerate(_previous: str) -> str:
+            # même fil : l'agent garde ses résultats numérotés et doit seulement les citer
+            again = self.graph.invoke({"messages": [{"role": "user", "content":
+                "Ta réponse ne cite aucune référence. Réécris-la en citant les numéros des résultats entre "
+                "crochets, par exemple [1], ou dis que l'information est absente."}]}, config)
+            return again["messages"][-1].content
+
+        return enforce_citations(Answer(out["messages"][-1].content, list(self.sources)), regenerate)
 
 
 def build_agent(pipeline: RagPipeline | None = None, model: BaseChatModel | None = None) -> MaintiDocAgent:
