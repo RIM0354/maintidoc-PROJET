@@ -199,3 +199,26 @@ def load_workflow() -> Workflow:
         return FakeWorkflow()
     module, _, func = target.partition(":")
     return getattr(importlib.import_module(module), func or "build_workflow")()
+
+
+def _rag_doublure(question: str, image: bytes | None = None, user=None) -> dict:
+    """RAG factice filtré par groupe (passages fictifs ci-dessus), pour faire tourner le vrai graphe sans modèle."""
+    groups = tuple(user.get("groups") or ()) if isinstance(user, dict) else tuple(getattr(user, "groups", ()) or ())
+    return FakeWorkflow().ask(User("rag", "technicien", groups), question, image)
+
+
+def build_etape3_demo():
+    """Vrai graphe LangGraph + vrai serveur MCP de l'étape 3, avec le RAG factice (pas de modèle à charger).
+
+    MAINTIDOC_WORKFLOW=maintidoc.api.workflow:build_etape3_demo
+    Le serveur MCP tourne dans le même processus si MCP_URL est vide, sinon on le joint en HTTP.
+    """
+    from maintidoc.workflow import build_workflow
+
+    if os.getenv("MCP_URL"):
+        return build_workflow(assistant=_rag_doublure)          # client MCP HTTP sur MCP_URL
+    from maintidoc.maintenance.store import MaintenanceStore
+    from maintidoc.mcp_client import McpMemoryClient
+
+    store = MaintenanceStore(tickets_path=os.getenv("MAINTIDOC_TICKETS", "data/mcp/tickets.json"))
+    return build_workflow(assistant=_rag_doublure, mcp=McpMemoryClient(store))

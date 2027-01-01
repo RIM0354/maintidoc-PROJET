@@ -9,6 +9,7 @@ RUN pip install --no-cache-dir -r requirements-api.txt \
 COPY maintidoc ./maintidoc
 COPY config ./config
 COPY scripts ./scripts
+COPY prompts ./prompts
 RUN useradd --create-home maintidoc && mkdir -p /app/data && chown maintidoc /app/data
 USER maintidoc
 ENV PYTHONUNBUFFERED=1

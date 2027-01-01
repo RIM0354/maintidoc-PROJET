@@ -54,3 +54,33 @@ def test_erreur_interne_sans_details():
     client = TestClient(make_client(workflow=Casse())[0].app, raise_server_exceptions=False)
     r = client.post("/ask", json={"question": "x"}, headers=as_user("u-resp"))
     assert r.status_code == 500 and "secret123" not in r.text
+
+
+def test_api_avec_le_vrai_graphe_de_l_etape3(monkeypatch, tmp_path):
+    """API + vrai graphe LangGraph + vrai serveur MCP (en mémoire), RAG factice : parcours complet."""
+    monkeypatch.setenv("MAINTIDOC_SECRET", "secret-de-test-0123456789")
+    monkeypatch.delenv("MCP_URL", raising=False)
+    monkeypatch.setenv("MAINTIDOC_TICKETS", str(tmp_path / "tickets.json"))
+    from maintidoc.api.workflow import build_etape3_demo
+    client, _ = make_client(workflow=build_etape3_demo())
+    h = as_user("u-tech-pompes")
+    r = client.post("/ask", json={"question": "bruit de cavitation sur la pompe"}, headers=h).json()
+    assert r["status"] == "answered" and r["citations"][0]["document_id"] == "TM-5-692-2"
+    # question sur l'autre famille : aucun document « moteurs » ne sort
+    r = client.post("/ask", json={"question": "roulements du moteur électrique qui chauffent"}, headers=h).json()
+    assert all(c["document_id"] != "NEETS-05" for c in r["citations"])
+    assert client.get("/equipment/M-201/history", headers=h).status_code == 403
+    hist = client.get("/equipment/P-101/history", headers=h).json()["history"]
+    assert hist
+    d = client.post("/tickets/drafts", json={"equipment_id": "P-101", "title": "Cavitation",
+                                             "description": "Bruit à l'aspiration"}, headers=h).json()
+    assert client.post(f"/tickets/drafts/{d['draft_id']}/approve", json={"content_hash": "0" * 64},
+                       headers=h).status_code == 409
+    assert client.post(f"/tickets/drafts/{d['draft_id']}/approve", json={"content_hash": d["content_hash"]},
+                       headers=as_user("u-lecteur")).status_code == 403
+    t = client.post(f"/tickets/drafts/{d['draft_id']}/approve", json={"content_hash": d["content_hash"]}, headers=h).json()
+    assert t["id"].startswith("TCK-")
+    again = client.post(f"/tickets/drafts/{d['draft_id']}/approve", json={"content_hash": d["content_hash"]}, headers=h)
+    assert again.status_code == 404          # déjà traité : pas de second ticket
+    opened = client.get("/equipment/P-101/tickets", headers=h).json()["tickets"]
+    assert sum(1 for x in opened if x["title"] == "Cavitation") == 1

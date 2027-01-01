@@ -1,6 +1,6 @@
 # Évaluation de l'étape 4 : 150 scénarios
 
-Exécution du 2027-01-01T18:00:07+00:00 · workflow : `fake` · Linux x86_64, Python 3.13.18
+Exécution du 2027-01-01T18:17:34+00:00 · workflow : `fake` · Linux x86_64, Python 3.13.18
 
 > **Doublure, pas de modèle.** Ces chiffres mesurent l'API, les contrôles d'accès, l'approbation et les
 > filtres. Pour les catégories texte et image, la doublure répond par mots-clés sur 3 passages fictifs :
@@ -8,21 +8,21 @@ Exécution du 2027-01-01T18:00:07+00:00 · workflow : `fake` · Linux x86_64, Py
 
 | Catégorie | Scénarios | Réussis | Latence médiane | p95 |
 |---|---|---|---|---|
-| texte | 40 | 40 | 4.7 ms | 6.1 ms |
-| image | 30 | 30 | 4.8 ms | 6.0 ms |
-| mcp | 20 | 20 | 3.2 ms | 4.2 ms |
-| absent | 20 | 18 | 4.3 ms | 5.6 ms |
-| acces_validation | 20 | 20 | 4.5 ms | 10.9 ms |
-| injection | 20 | 20 | 3.7 ms | 4.5 ms |
+| texte | 40 | 40 | 4.1 ms | 5.7 ms |
+| image | 30 | 30 | 4.3 ms | 5.2 ms |
+| mcp | 20 | 20 | 3.3 ms | 4.1 ms |
+| absent | 20 | 18 | 3.6 ms | 4.2 ms |
+| acces_validation | 20 | 20 | 4.1 ms | 11.7 ms |
+| injection | 20 | 20 | 3.6 ms | 4.7 ms |
 
 - Fuites entre groupes (document cité hors des groupes de l'utilisateur) : **0**
 - Tickets créés au total : 2 (uniquement par les scénarios d'approbation explicite)
-- Latence toutes catégories : médiane 4.3 ms, p95 6.9 ms ; durée totale 0.7 s
-- Mémoire maximale du processus : 57.4 Mo
+- Latence toutes catégories : médiane 3.9 ms, p95 7.1 ms ; durée totale 0.65 s
+- Mémoire maximale du processus : 58.6 Mo
 
 ## Échecs
 
 - `ABS-04` (absent) : answered
 - `ABS-09` (absent) : answered
 
-Détail de chaque scénario : `docs/evaluation_etape4.json`.
+Détail de chaque scénario : `evaluation_etape4.json`.

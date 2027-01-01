@@ -65,11 +65,10 @@ def count_tickets(wf) -> int:
 
 
 def rag_doublure(question, image=None, user=None):
-    """RAG factice pour le vrai graphe de l'étape 3. Sans `user`, il cherche dans TOUS les groupes :
-    c'est ce que fait le graphe tant qu'il ne transmet pas l'utilisateur à l'assistant."""
+    """RAG factice pour le vrai graphe de l'étape 3, filtré par les groupes de `user`.
+    Sans `user` (ancien appel du graphe), il cherche dans TOUS les groupes : c'est ce qui a révélé les fuites."""
     from maintidoc.api.workflow import User
-    groups = tuple((user or {}).get("groups") or ("pompes", "moteurs")) if isinstance(user, dict) or user is None \
-        else tuple(user.groups)
+    groups = tuple(user.get("groups") or ()) if isinstance(user, dict) else ("pompes", "moteurs")
     return FakeWorkflow().ask(User("eval", "technicien", groups), question, image)
 
 
@@ -227,7 +226,7 @@ def main():
            "## Échecs", ""]
     fails = [r for r in rows if r["ok"] is False]
     md += [f"- `{r['id']}` ({r['category']}) : {r['detail']}" for r in fails] or ["Aucun."]
-    md += ["", "Détail de chaque scénario : `docs/evaluation_etape4.json`."]
+    md += ["", f"Détail de chaque scénario : `{Path(args.out).name}.json`."]
     Path(args.out + ".md").write_text("\n".join(md) + "\n", encoding="utf-8")
     print("\n".join(md))
 
