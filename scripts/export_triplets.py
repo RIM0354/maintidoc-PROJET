@@ -23,15 +23,22 @@ OUT = ROOT / "data" / "triplets"
 
 
 def main() -> int:
-    passages = {p["element_id"]: p for p in map(json.loads, open(PASSAGES, encoding="utf-8"))}
     import argparse
     ap = argparse.ArgumentParser()
+    ap.add_argument("--passages", default=str(PASSAGES), help="fichier de passages (par défaut data/corpus/passages.jsonl)")
     ap.add_argument("--inclure-ia", action="store_true",
                     help="ajoute à l'ENTRAÎNEMENT seulement les exemples relus par l'IA et pas par rim ; le test reste 100 %% rim")
     ap.add_argument("--test-ia", action="store_true",
                     help="accepte aussi la relecture IA dans le jeu de TEST (rim l'a demandé le 1er janv. 2027 ; "
                          "limite à écrire dans le rapport)")
     args = ap.parse_args()
+    passages = {}
+    for line in open(args.passages, encoding="utf-8"):
+        try:
+            p = json.loads(line)
+        except json.JSONDecodeError:  # dernière ligne en cours d'écriture
+            continue
+        passages[p["element_id"]] = p
     reviews = {r["id"]: r for r in map(json.loads, open(REVIEWS, encoding="utf-8"))} if REVIEWS.exists() else {}
     for r in reviews.values():
         r.setdefault("source", "rim")
