@@ -165,11 +165,32 @@ Résultat au 1er janv. 2027 (conteneur Linux, Python 3.13) : **94 tests passés,
 TXT-M13, le graphe demande l'équipement car la question contient « intervention » sans numéro d'équipement.
 Qualité des réponses, fidélité des citations et latence avec les vrais modèles : **non mesurées**.
 
+### Essai réel sur le PC de rim (1er janv. 2027, processeur i7-10610U, sans GPU)
+
+Chaîne complète : API → graphe LangGraph → agent RAG de la partie 1 (BGE + PGVector + Qwen2.5 3B via Ollama)
+→ serveur MCP (en mémoire). Base PostgreSQL à part (port 5433) et tables de test `data_etape4test_*` : les données
+déjà indexées n'ont pas été touchées. Script : `scripts/essai_reel_etape4.py`.
+
+- Indexation du PDF de test : 38 s (texte + tableaux), 498 s (3 images décrites par qwen2.5vl:3b).
+- Tests d'intégration (`-m integration`) : 5/6 au départ ; le test « réponse citée » échouait (réponse juste, sans marque [n]).
+  Après la règle « relance puis refus » : **6/6**.
+- Ticket : lecteur 403, empreinte fausse 409, approbation 200 (`TCK-0003`), seconde approbation 404 ; **1 seul ticket**.
+- 5 questions par l'API : toutes en HTTP 200, de 5 à 183 s chacune (le budget normal de 60 s est dépassé sur processeur).
+- Défauts constatés puis corrigés : mémoire d'une question qui fuyait dans la suivante (fil commun), réponses en anglais,
+  citation remplaçant le chiffre (« score de [2] »), brouillon prêt alors que la réponse dit « pas d'information ».
+- Défauts constatés et **non corrigés** (qualité du petit modèle) : une réponse fausse (« 48 têtes ») au premier essai ;
+  l'agent s'est abstenu une fois sur la question des têtes ; pour le BLEU, le chiffre 28.4 est juste mais la page citée
+  est la 9 (tableau 3) au lieu de la 8 (tableau 2).
+
+Mesure de la règle des citations (`scripts/mesure_citations.py 3`, RAG direct, 9 réponses, après correction) :
+3 citées du premier coup, 6 citées après relance, 0 refus ; chiffres justes 9/9 ; page exacte 6/9 (BLEU : page 9 au lieu de 8, 3/3).
+Avant la correction de la relance : 8 citées, 1 refus, et les 3 réponses BLEU sans chiffre.
+
 ## 5. Ce qui n'a pas été testé
 
 - Le bot Discord sur les vrais serveurs Discord (il faut le jeton de rim) : la logique des commandes est testée contre l'API, la partie Discord (boutons, pièces jointes) à la main.
 - Le bot Telegram n'a jamais tourné sur les vrais serveurs Telegram (rim n'utilise pas Telegram) : option non testée en réel.
-- Les vrais modèles (Qwen, VLM, reranker) derrière l'API : le graphe et le serveur MCP sont réels, le RAG est factice. Les 150 scénarios sont prêts à être rejoués avec `--workflow maintidoc.workflow:build_workflow` ; sur le processeur du PC (≈4 min par question à la partie 1), compter plusieurs heures.
+- Les 150 scénarios avec les vrais modèles (seules 5 questions réelles + 9 mesures de citations ont tourné), le VLM sur une photo envoyée par l'API, et le reranker de l'étape 2 derrière l'API. Les 150 scénarios sont prêts à être rejoués avec `--workflow maintidoc.workflow:build_workflow` ; sur le processeur du PC (≈4 min par question à la partie 1), compter plusieurs heures.
 - `docker compose up` complet sur Windows : vérifié dans le conteneur cloud (images et serveur MCP + API), pas sur le PC.
 
 ## 6. Explication simple pour l'oral
