@@ -11,3 +11,8 @@ streamlit>=1.40
 langchain>=1.0
 langchain-ollama>=1.0
 pytest>=8
+# Étape 3 : orchestration LangGraph + MCP (SDK MCP 1.x / FastMCP figé, comme dans les slides du cours)
+langgraph>=1.1.9
+mcp[cli]>=1.27,<2
+langchain-mcp-adapters>=0.2.2
+pyyaml>=6
