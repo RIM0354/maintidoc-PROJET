@@ -204,6 +204,20 @@ Compte Discord de rim associé à `u-tech-pompes`. Résultats constatés dans Di
 - `/create_ticket P-101` : brouillon affiché avec les boutons ; clic sur **Approuver** → ticket `TCK-0003` créé, boutons désactivés ;
 - `/tickets P-101` : `TCK-0003` affiché.
 
+### Mode réel avec de vrais manuels (1er janv. 2027, ~21:00, PC de rim)
+
+Passages réels de l'étape 2 indexés dans les tables de test (lus sans modifier `passages.jsonl`) :
+`USARMY-TM-5-813-9` (53 passages, groupe pompes, 37 s) et `USARMY-TM-5-692-2` (353 passages, pompes + moteurs, 107 s).
+Le NEETS Module 5 (moteurs seuls) n'était pas encore découpé par l'étape 2.
+API, graphe, RAG réel (Qwen2.5 3B), MCP en mémoire et bot Discord relancés dans ce mode.
+
+- Filtrage par groupe **mesuré** : `u-tech-moteurs` n'a reçu que des pages de TM-5-692-2 ; recherche directe
+  « pump cavitation suction » : groupe moteurs → 6 sources, 0 de TM-5-813-9 ; groupe pompes → 5 de TM-5-813-9.
+- 6 questions par l'API : toutes HTTP 200, de 5,5 à 245 s (budget porté à 300 s pour ce processeur).
+- Défauts constatés : une réponse refusée s'affichait avec les pages récupérées comme citations (**corrigé** : seules
+  les sources réellement citées deviennent des citations, un refus n'en a aucune) ; une phrase de relance recopiée
+  dans la réponse (consigne de relance durcie) ; réponses parfois longues qui recopient les passages (non corrigé).
+
 ## 5. Ce qui n'a pas été testé
 
 - Dans Discord : `/analyze` avec une vraie photo, et le bot branché sur le vrai RAG (mode `build_etape3_reel`).

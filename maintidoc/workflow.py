@@ -101,7 +101,15 @@ def to_output(out: Any, image_ignored: bool = False) -> dict:
                "clarification_question": None, "proposed_action": None, **out}
         out.setdefault("retrieved", list(out["citations"]))
         return out
-    sources = getattr(out, "cited", lambda: [])() or getattr(out, "sources", [])
+    # Seules les sources réellement citées ([n]) deviennent des citations. Ne JAMAIS retomber sur toutes les
+    # sources récupérées : ce serait attribuer des pages que la réponse ne cite pas (constaté à l'essai réel :
+    # « Réponse refusée » affichée avec 4 citations). Une réponse refusée n'a aucune citation.
+    if getattr(out, "refused", False):
+        sources = []
+    elif hasattr(out, "cited"):
+        sources = out.cited()
+    else:
+        sources = getattr(out, "sources", [])
     ref = lambda s: {"document_id": getattr(s, "document_id", None) or "document", "page": s.page,
                      "element_id": getattr(s, "element_id", None) or f"{s.type}-{s.ref}"}
     citations = [ref(s) for s in sources]

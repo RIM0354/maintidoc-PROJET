@@ -238,3 +238,17 @@ def test_utilisateur_transmis_au_rag_pour_le_filtrage(tmp_path):
     svc = build_workflow(assistant=rag, mcp=McpMemoryClient(MaintenanceStore(tmp_path / "t.json")))
     svc.ask(TECH, "Comment purger ?")
     assert seen == [["pompes"]]
+
+
+def test_reponse_refusee_ou_non_citee_n_a_aucune_citation():
+    """Constaté à l'essai réel : un refus s'affichait avec les 4 pages récupérées comme « citations »."""
+    from maintidoc.rag import Answer, Source
+    srcs = [Source(1, "text", 15, "a", 0.9, document_id="D", element_id="D_p15"),
+            Source(2, "text", 24, "b", 0.8, document_id="D", element_id="D_p24")]
+    refused = to_output(Answer("Réponse refusée : ...", srcs, attempts=2, refused=True))
+    assert refused["citations"] == [] and refused["status"] == "abstained"
+    uncited = to_output(Answer("Texte sans marque.", srcs))
+    assert uncited["citations"] == [] and uncited["status"] == "abstained"
+    cited = to_output(Answer("Fait [2].", srcs))
+    assert cited["citations"] == [{"document_id": "D", "page": 24, "element_id": "D_p24"}]
+    assert len(cited["retrieved"]) == 2

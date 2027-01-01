@@ -90,8 +90,10 @@ class MaintiDocAgent:
         def regenerate(_previous: str) -> str:
             # même fil : l'agent garde ses résultats numérotés et doit seulement les citer
             again = self.graph.invoke({"messages": [{"role": "user", "content":
-                "Ta réponse ne cite aucune référence. Réécris-la en citant les numéros des résultats entre "
-                "crochets, par exemple [1], ou dis que l'information est absente."}]}, config)
+                "Ta réponse ne cite aucune référence. Réécris-la en gardant tous ses chiffres et faits, avec le "
+                "numéro du résultat entre crochets après chaque information, par exemple « ... 28,4 [1]. », ou dis "
+                "que l'information est absente. Donne directement la réponse corrigée, sans phrase d'introduction "
+                "et sans recopier les résultats."}]}, config)
             return again["messages"][-1].content
 
         return enforce_citations(Answer(out["messages"][-1].content, list(self.sources)), regenerate)
