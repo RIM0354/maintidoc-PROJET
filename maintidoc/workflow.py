@@ -21,6 +21,7 @@ Le RAG reste derrière une interface simple (DocumentAssistant) : on peut branch
 partie 1, l'agent LangChain, ou le RAG multimodal avec reranker de l'étape 2 sans toucher au graphe.
 """
 import asyncio
+import inspect
 import re
 import threading
 import uuid
@@ -52,6 +53,21 @@ class DocumentAssistant(Protocol):
     def __call__(self, question: str, image: bytes | None = None) -> dict: ...
 
 
+def accepts_user(fn: Any) -> bool:
+    """True si l'assistant accepte un argument user (filtrage des documents par groupe, §4 et §9 du V2)."""
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return False
+    return "user" in params or any(p.kind is p.VAR_KEYWORD for p in params.values())
+
+
+def call_assistant(assistant: Any, question: str, image: bytes | None, user: dict) -> Any:
+    if accepts_user(assistant):
+        return assistant(question, image, user=user)
+    return assistant(question, image)
+
+
 class TicketProposal(BaseModel):
     """Sortie structurée du rédacteur de ticket (prompt prompts/ticket_draft_v1.yaml)."""
     needed: bool = Field(description="True si un nouveau ticket est utile")
@@ -66,11 +82,12 @@ class TicketDrafter(Protocol):
 
 def wrap_assistant(obj: Any) -> DocumentAssistant:
     """Adapte RagPipeline (.answer), MaintiDocAgent (.ask) ou une fonction au format MaintiDocOutput."""
-    def call(question: str, image: bytes | None = None) -> dict:
+    def call(question: str, image: bytes | None = None, user: dict | None = None) -> dict:
         if callable(obj) and not hasattr(obj, "answer") and not hasattr(obj, "ask"):
-            out = obj(question, image)
+            out = call_assistant(obj, question, image, user)
         else:
-            out = (obj.ask if hasattr(obj, "ask") else obj.answer)(question)
+            method = obj.ask if hasattr(obj, "ask") else obj.answer
+            out = method(question, user=user) if accepts_user(method) else method(question)
         return to_output(out, image_ignored=image is not None)
     return call
 
@@ -188,7 +205,8 @@ def build_graph(assistant: DocumentAssistant, mcp, drafter: TicketDrafter, check
         # La photo passe par la configuration (pas dans l'état sauvegardé par le checkpointer).
         # Appel synchrone (Ollama, PGVector) déplacé dans un thread pour ne pas bloquer la boucle async.
         image = config.get("configurable", {}).get("image")
-        out = await asyncio.to_thread(assistant, state["question"], image)
+        # L'utilisateur est transmis si l'assistant l'accepte : la recherche peut alors filtrer par groupe
+        out = await asyncio.to_thread(call_assistant, assistant, state["question"], image, state["user"])
         return {"output": to_output(out)}
 
     async def consulter_historique(state: State) -> dict:
@@ -328,10 +346,10 @@ class MaintiDocService:
         self.drafter = drafter or RuleTicketDrafter()
         self.graph = build_graph(self._lazy_assistant, self.mcp, self.drafter, checkpointer)
 
-    def _lazy_assistant(self, question: str, image: bytes | None = None) -> dict:
+    def _lazy_assistant(self, question: str, image: bytes | None = None, user: dict | None = None) -> dict:
         if self._assistant is None:
             self._assistant = default_assistant()
-        return self._assistant(question, image)
+        return call_assistant(self._assistant, question, image, user)
 
     # --- résultats ------------------------------------------------------------------------------
     async def _result(self, thread_id: str) -> dict:

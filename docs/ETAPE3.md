@@ -11,7 +11,7 @@ Toutes les données d'équipements, d'utilisateurs, d'interventions et de ticket
 | L3.4 Brouillons de tickets | nœud `preparer_ticket`, prompt versionné `prompts/ticket_draft_v1.yaml` |
 | L3.5 Validation humaine et contrôles d'accès | nœud `validation_humaine` (`interrupt`), jetons `maintidoc/security.py`, contrôles serveur |
 | L3.6 Démo de bout en bout | `scripts/demo_etape3.py` |
-| Tests | `tests/test_mcp_server.py` (12), `tests/test_workflow.py` (18) |
+| Tests | `tests/test_mcp_server.py` (12), `tests/test_workflow.py` (19) |
 
 ## Lancer
 
@@ -86,7 +86,7 @@ Le serveur ne fait **pas confiance au client** pour les droits : le client envoi
 
 `from maintidoc.workflow import build_workflow` → `MaintiDocService` avec `ask`, `history`, `open_tickets`, `draft_ticket`, `approve`, `edit`, `cancel` (et leurs versions async `aask`, `aapprove`…). `user` = dict ou objet avec `user_id`, `role`, `groups`. `ask` renvoie les champs de `MaintiDocOutput` + `retrieved`, `ticket_draft` (avec `draft_id`, `content_hash`), `ticket`, `workflow_status`, `thread_id`.
 
-Le RAG est injecté : `build_workflow(assistant=...)` accepte le `RagPipeline` de la partie 1 (`.answer`), l'agent LangChain (`.ask`) ou toute fonction `(question, image) -> MaintiDocOutput`. Le RAG multimodal avec reranker de l'étape 2 se branche ainsi sans toucher au graphe.
+Le RAG est injecté : `build_workflow(assistant=...)` accepte le `RagPipeline` de la partie 1 (`.answer`), l'agent LangChain (`.ask`) ou toute fonction `(question, image) -> MaintiDocOutput`. Le RAG multimodal avec reranker de l'étape 2 se branche ainsi sans toucher au graphe. Si l'assistant accepte un argument `user`, le nœud `repondre` le lui passe : la recherche peut filtrer les documents par groupe **avant** la récupération (cahier des charges V2, §4 et §9). Les assistants de la partie 1 ne filtrent pas encore.
 
 ## Budgets et sécurité (cahier des charges V2)
 
@@ -97,7 +97,7 @@ Le RAG est injecté : `build_workflow(assistant=...)` accepte le `RagPipeline` d
 
 ## Ce qui a été testé, et ce qui ne l'a pas été
 
-- Testé (Python 3.13, Linux) : 30 tests, dont le vrai protocole MCP en mémoire et **en HTTP** (uvicorn + `MultiServerMCPClient` avec en-tête Authorization), le graphe complet avec un RAG factice et le rédacteur à règles, le rédacteur LLM branché sur un modèle factice.
+- Testé (Python 3.13, Linux) : 31 tests, dont le vrai protocole MCP en mémoire et **en HTTP** (uvicorn + `MultiServerMCPClient` avec en-tête Authorization), le graphe complet avec un RAG factice et le rédacteur à règles, le rédacteur LLM branché sur un modèle factice.
 - **Pas encore testé avec les vrais modèles** : le vrai RAG (PGVector + Qwen via Ollama) dans le nœud `repondre`, et la rédaction du ticket par Qwen (`--llm`). Pas testé non plus sous Python 3.14 sur Windows.
 
 ## Limites
