@@ -43,7 +43,7 @@ lit **les deux ensemble** : plus précis, mais trop lent pour tout le corpus, do
 20 meilleurs candidats de la fusion. Modèle : `BAAI/bge-reranker-v2-m3` (multilingue).
 Code : `maintidoc/rerank.py`.
 
-## 5. Le jeu d'adaptation (800 à 1 500 exemples vérifiés)
+## 5. Le jeu d'adaptation (demandé : 800 à 1 500 exemples vérifiés ; obtenu : beaucoup moins, voir plus bas)
 
 1. Qwen (en local) lit un passage et écrit une question en français à laquelle il répond
    (`scripts/generate_questions.py`, méthode inspirée d'InPars).
@@ -52,7 +52,19 @@ Code : `maintidoc/rerank.py`.
 4. **Relecture par rim** (`streamlit run scripts/review_triplets.py`) : valider, corriger ou rejeter.
    Seuls ces exemples relus sont appelés « vérifiés ». Les décisions sont dans `finetune/relectures.jsonl`.
 5. **Découpage par document** : un même document n'est jamais à la fois en entraînement et en test
-   (`finetune/dataset.py`), sinon on mesurerait de la mémorisation.
+   (`finetune/dataset.py`), sinon on mesurerait de la mémorisation. Test = TM 5-813-9 (pompes) et
+   TM 5-698-1 (fiabilité).
+
+**Ce qui s'est vraiment passé (à dire honnêtement au jury)**
+- La génération tourne sur CPU (environ 1 question par minute) : une soixantaine de candidats le
+  1er janvier, loin des 800 demandés.
+- Premier passage de rim : 42 « valide » en 72 secondes, trop vite pour lire. Il n'est pas retenu
+  comme vérifié (`finetune/relecture_passe1_rapide.md`).
+- À la demande de rim, faute de temps, les 51 premiers candidats ont été relus et corrigés par une IA
+  (`finetune/relectures_ia.jsonl`, statut « ia »), **y compris le jeu de test**. Ce n'est pas une
+  relecture humaine : c'est une limite par rapport à la consigne. rim relira ensuite les questions
+  de test (`finetune/relectures.jsonl`) et les mesures seront recalculées sans réentraîner.
+- Les jeux sont figés avant l'entraînement : identifiants et SHA-256 dans `finetune/jeux_figes.json`.
 
 ## 6. L'entraînement (Google Colab)
 
