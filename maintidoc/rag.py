@@ -33,8 +33,9 @@ Réponse :"""
 
 # Si la réponse n'a aucune marque [n], on redemande une fois ; si elle manque encore, on refuse clairement
 # (jamais de citation ajoutée au hasard). Une abstention (« le contexte ne contient pas... ») n'a pas besoin de citation.
-CITE_REMINDER = ("\n\nATTENTION : ta réponse précédente ne citait aucune référence. Réécris-la en citant les "
-                 "numéros du contexte entre crochets, par exemple [1], après chaque information. "
+CITE_REMINDER = ("\n\nATTENTION : ta réponse précédente ne citait aucune référence. Réécris-la en gardant TOUS ses "
+                 "chiffres et faits, et ajoute APRÈS chaque information le numéro du contexte qui la prouve, entre "
+                 "crochets. Exemple : « Le score BLEU est de 28,4 [2]. » (jamais « le score est de [2] »). "
                  "Si le contexte ne contient pas la réponse, dis-le.\n\nRéponse précédente : {previous}\n\nRéponse corrigée :")
 REFUSAL = ("Réponse refusée : le modèle n'a cité aucune source vérifiable, même après un second essai. "
            "Reformulez la question ou consultez directement le document.")
