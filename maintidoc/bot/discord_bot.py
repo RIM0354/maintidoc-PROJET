@@ -281,6 +281,7 @@ def build_client(handlers: Handlers):
     @client.event
     async def on_guild_join(guild):
         await sync(guild)
+        log.info("bot ajouté à un serveur : commandes publiées (%d serveur(s))", len(client.guilds))
 
     return client
 
