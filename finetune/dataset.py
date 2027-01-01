@@ -107,3 +107,13 @@ def allowed_documents(manifest_path) -> set[str]:
 def doc_of(element_id: str) -> str:
     """element_id = '<document_id>:p<page>:<type><i>' -> document_id."""
     return element_id.split(":p", 1)[0]
+
+
+# Jeu de test fixé par document (pas de fuite : aucun passage d'un document de test n'est vu à
+# l'entraînement). Choix : un manuel « pompes » et un manuel « fiabilité », ceux qui avaient le plus
+# de questions générées au 1er janvier 2027.
+TEST_DOCUMENTS = {"USARMY-TM-5-813-9", "USARMY-TM-5-698-1"}
+
+
+def split_of(document_id: str) -> str:
+    return "test" if document_id in TEST_DOCUMENTS else "train"

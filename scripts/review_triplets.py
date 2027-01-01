@@ -16,7 +16,7 @@ from pathlib import Path
 import streamlit as st
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from finetune.dataset import allowed_documents, doc_of  # noqa: E402
+from finetune.dataset import allowed_documents, doc_of, split_of  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 PASSAGES = ROOT / "data" / "corpus" / "passages.jsonl"
@@ -50,6 +50,7 @@ for c in map(json.loads, open(CANDIDATES, encoding="utf-8")):
     if doc_of(c["positive_id"]) not in allowed or c["positive_id"] not in passages:
         continue
     c["negative_ids"] = [n for n in c["negative_ids"] if doc_of(n) in allowed and n in passages]
+    c["split"] = split_of(doc_of(c["positive_id"]))
     if c["negative_ids"]:
         cands.append(c)
 reviews = load_reviews()

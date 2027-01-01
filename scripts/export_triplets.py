@@ -14,7 +14,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
-from finetune.dataset import allowed_documents, doc_of  # noqa: E402
+from finetune.dataset import allowed_documents, doc_of, split_of  # noqa: E402
+CANDIDATES = ROOT / "data" / "triplets" / "candidats.jsonl"
 PASSAGES = ROOT / "data" / "corpus" / "passages.jsonl"
 REVIEWS = ROOT / "finetune" / "relectures.jsonl"          # décisions de rim (humain)
 REVIEWS_IA = ROOT / "finetune" / "relectures_ia.jsonl"    # relecture par une IA : jamais comptée comme vérifiée
@@ -28,11 +29,21 @@ def main() -> int:
     ap.add_argument("--inclure-ia", action="store_true",
                     help="ajoute à l'ENTRAÎNEMENT seulement les exemples relus par l'IA et pas par rim ; le test reste 100 %% rim")
     args = ap.parse_args()
-    reviews = {r["id"]: r for r in map(json.loads, open(REVIEWS, encoding="utf-8"))}
+    reviews = {r["id"]: r for r in map(json.loads, open(REVIEWS, encoding="utf-8"))} if REVIEWS.exists() else {}
     for r in reviews.values():
         r.setdefault("source", "rim")
+    cands = {c["id"]: c for c in map(json.loads, open(CANDIDATES, encoding="utf-8"))}
+    for r in reviews.values():
+        r["split"] = split_of(doc_of(r["positive_id"]))
     if args.inclure_ia and REVIEWS_IA.exists():
         for r in map(json.loads, open(REVIEWS_IA, encoding="utf-8")):
+            c = cands.get(r["id"])
+            if c is None:
+                continue
+            r.setdefault("positive_id", c["positive_id"])
+            r.setdefault("negative_ids", c["negative_ids"])
+            r["question"] = r.get("question") or c["question"]
+            r["split"] = split_of(doc_of(r["positive_id"]))
             r["source"] = "ia"
             if r["id"] in reviews:
                 continue  # la décision de rim prime
@@ -59,7 +70,7 @@ def main() -> int:
     print("Décisions :", dict(Counter((r["source"], r["decision"]) for r in reviews.values())))
     print("Exportés par relecteur :", dict(Counter((r["split"], r["source"]) for r in kept)),
           "(seuls ceux de rim sont « vérifiés par un humain »)")
-    print("Exemples vérifiés exportés :", dict(Counter(r["split"] for r in kept)),
+    print("Exemples exportés :", dict(Counter(r["split"] for r in kept)),
           "; triplets (question, positif, négatif) :", sum(len(r["negative_ids"]) for r in kept))
     return 0
 
