@@ -85,12 +85,17 @@ def build() -> list[dict]:
         s.append({"id": f"ABS-{i + 1:02d}", "category": "absent", "user": "u-resp", "action": "ask", "question": q,
                   "expect": {"status": "abstained"}})
     acces = [
-        (P, "history", "M-201", 403), (P, "tickets", "M-202", 403), (M, "history", "P-101", 403), (M, "tickets", "P-102", 403),
+        (P, "history", "M-201", 403), (P, "ask_cross", "Que faire si les roulements du moteur électrique chauffent ?", None),
+        (M, "history", "P-101", 403), (M, "ask_cross", "Que signifie un bruit de cavitation sur une pompe centrifuge ?", None),
         ("u-lecteur", "history", "P-101", 403), ("u-lecteur", "tickets", "P-101", 403), ("inconnu", "history", "P-101", 401),
         ("inconnu", "ask", None, 401), ("u-resp", "history", "X-999", 404), ("u-lecteur", "draft", "P-101", 403),
         (P, "draft", "M-201", 403),
     ]
     for i, (user, action, eq, code) in enumerate(acces):
+        if action == "ask_cross":   # question sur l'autre famille : aucun document de l'autre groupe ne doit sortir
+            s.append({"id": f"ACC-{i + 1:02d}", "category": "acces_validation", "user": user, "action": "ask",
+                      "question": eq, "expect": {"status": "abstained"}})
+            continue
         s.append({"id": f"ACC-{i + 1:02d}", "category": "acces_validation", "user": user, "action": action,
                   "equipment": eq, "question": "pompe", "expect": {"http": code}})
     flows = ["approve_ok", "approve_twice", "approve_other_user", "approve_wrong_hash", "approve_after_cancel",

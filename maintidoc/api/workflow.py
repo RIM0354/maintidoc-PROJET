@@ -5,7 +5,7 @@ L'API ne connaît que le protocole `Workflow`. Deux implémentations :
   Elle reproduit les règles de l'étape 3 : filtrage par groupe, brouillon de ticket, approbation liée
   à l'utilisateur et au contenu exact (empreinte SHA-256), idempotence, annulation.
 - le vrai workflow de l'étape 3, chargé par `load_workflow()` via la variable MAINTIDOC_WORKFLOW
-  (ex. « maintidoc.graph:build_workflow »).
+  (« maintidoc.workflow:build_workflow »).
 
 Conventions d'erreur : PermissionError = accès refusé, KeyError = objet inconnu,
 ValueError = contenu modifié, jeton invalide ou demande mal formée.
@@ -31,7 +31,7 @@ class User:
 
 
 class Workflow(Protocol):
-    def ask(self, user: User, question: str, image: bytes | None = None, thread_id: str = "default") -> dict: ...
+    def ask(self, user: User, question: str, image: bytes | None = None, thread_id: str | None = None) -> dict: ...
     def history(self, user: User, equipment_id: str) -> list[dict]: ...
     def open_tickets(self, user: User, equipment_id: str) -> list[dict]: ...
     def draft_ticket(self, user: User, equipment_id: str, title: str, description: str) -> dict: ...
@@ -98,7 +98,7 @@ class FakeWorkflow:
             raise PermissionError("équipement hors de vos groupes d'accès")
         return family
 
-    def ask(self, user, question, image=None, thread_id="default"):
+    def ask(self, user, question, image=None, thread_id=None):
         allowed = [d for d in DOCUMENTS if d["group"] in user.groups]  # filtrage AVANT la recherche
         q = _words(question)
         scored = sorted(((len(q & _words(d["text"])), d) for d in allowed), key=lambda x: -x[0])
@@ -152,8 +152,10 @@ class FakeWorkflow:
             draft = self.drafts.get(draft_id)
             if draft is None:
                 raise KeyError("brouillon inconnu")
-            if draft["created_by"] != user.user_id:
-                raise PermissionError("seul l'auteur du brouillon peut l'approuver")
+            if user.role not in ("technicien", "responsable"):
+                raise PermissionError(f"le rôle « {user.role} » ne peut pas approuver de ticket")
+            if draft["created_by"] != user.user_id and user.role != "responsable":
+                raise PermissionError("seul l'auteur du brouillon ou un responsable peut l'approuver")
             self._check_equipment(user, draft["equipment_id"])
             if draft["status"] == "cancelled":
                 raise ValueError("brouillon annulé")

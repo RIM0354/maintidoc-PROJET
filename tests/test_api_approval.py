@@ -57,11 +57,20 @@ def test_mauvaise_empreinte_refusee(setup):
 def test_autre_utilisateur_ne_peut_pas_approuver(setup):
     client, wf = setup
     d = draft(client)
-    for uid in ("u-resp", "u-tech-moteurs", "u-lecteur"):
+    for uid in ("u-tech-moteurs", "u-lecteur"):
         r = client.post(f"/tickets/drafts/{d['draft_id']}/approve", json={"content_hash": d["content_hash"]},
                         headers=as_user(uid))
         assert r.status_code == 403
     assert wf.tickets == {}
+
+
+def test_responsable_peut_approuver(setup):
+    """Même règle que l'étape 3 : l'auteur ou un responsable du groupe."""
+    client, wf = setup
+    d = draft(client)
+    r = client.post(f"/tickets/drafts/{d['draft_id']}/approve", json={"content_hash": d["content_hash"]},
+                    headers=as_user("u-resp"))
+    assert r.status_code == 200 and len(wf.tickets) == 1
 
 
 def test_annulation(setup):

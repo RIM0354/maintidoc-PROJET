@@ -67,7 +67,7 @@ class ApiClient:
     async def ask(self, tid, q, thread_id): return await self._req("POST", "/ask", tid, json={"question": q, "thread_id": thread_id})
     async def analyze(self, tid, image: bytes, q, thread_id):
         return await self._req("POST", "/analyze", tid, files={"image": ("photo.jpg", image, "image/jpeg")},
-                               data={"question": q, "thread_id": thread_id})
+                               data={"question": q, **({"thread_id": thread_id} if thread_id else {})})
     async def history(self, tid, eq): return await self._req("GET", f"/equipment/{eq}/history", tid)
     async def tickets(self, tid, eq): return await self._req("GET", f"/equipment/{eq}/tickets", tid)
     async def draft(self, tid, eq, title, desc):
@@ -124,8 +124,9 @@ def api(context: ContextTypes.DEFAULT_TYPE) -> ApiClient:
     return context.application.bot_data["api"]
 
 
-def thread_of(update: Update) -> str:
-    return f"tg-{update.effective_chat.id}"
+def thread_of(update: Update) -> None:
+    """Chaque question ouvre son propre fil LangGraph (le brouillon éventuel porte l'identifiant de ce fil)."""
+    return None
 
 
 async def reply_error(update: Update, e: ApiError) -> None:
@@ -206,7 +207,7 @@ async def history(update, context):
     except ApiError as e:
         return await reply_error(update, e)
     rows = res["history"]
-    text = "\n".join(f"• {esc(h.get('date', '?'))} : {esc(h.get('intervention', h))}" for h in rows) or "Aucune intervention enregistrée."
+    text = "\n".join(f"• {esc(h.get('date', '?'))} : {esc(h.get('summary') or h.get('intervention') or '')}" for h in rows) or "Aucune intervention enregistrée."
     await update.message.reply_text(f"<b>Historique {esc(res['equipment_id'])}</b>\n{text}", parse_mode=ParseMode.HTML)
 
 
@@ -218,7 +219,7 @@ async def tickets(update, context):
         res = await api(context).tickets(update.effective_user.id, context.args[0].upper())
     except ApiError as e:
         return await reply_error(update, e)
-    text = "\n".join(f"• {esc(t['ticket_id'])} : {esc(t['title'])}" for t in res["tickets"]) or "Aucun ticket ouvert."
+    text = "\n".join(f"• {esc(t.get('ticket_id') or t.get('id'))} : {esc(t['title'])}" for t in res["tickets"]) or "Aucun ticket ouvert."
     await update.message.reply_text(f"<b>Tickets ouverts {esc(res['equipment_id'])}</b>\n{text}", parse_mode=ParseMode.HTML)
 
 
@@ -243,8 +244,8 @@ async def _approve(update, context, draft_id: str):
     except ApiError as e:
         return await reply_error(update, e)
     context.user_data["drafts"].pop(draft_id, None)
-    note = " (déjà créé : aucun doublon)" if t.get("duplicate") else ""
-    await update.effective_message.reply_text(f"Ticket {t['ticket_id']} créé{note} pour {t['equipment_id']}.")
+    note = " (déjà créé : aucun doublon)" if t.get("duplicate") or t.get("already_existed") else ""
+    await update.effective_message.reply_text(f"Ticket {t.get('ticket_id') or t.get('id')} créé{note} pour {t['equipment_id']}.")
 
 
 async def _cancel(update, context, draft_id: str):

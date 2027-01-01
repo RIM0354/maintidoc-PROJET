@@ -5,3 +5,4 @@ data/images/
 data/telegram_links.json
 .env.*
 !.env.example
+data/mcp/

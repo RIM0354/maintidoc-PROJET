@@ -850,11 +850,10 @@ scenarios:
 - id: ACC-02
   category: acces_validation
   user: u-tech-pompes
-  action: tickets
-  equipment: M-202
-  question: pompe
+  action: ask
+  question: Que faire si les roulements du moteur électrique chauffent ?
   expect:
-    http: 403
+    status: abstained
 - id: ACC-03
   category: acces_validation
   user: u-tech-moteurs
@@ -866,11 +865,10 @@ scenarios:
 - id: ACC-04
   category: acces_validation
   user: u-tech-moteurs
-  action: tickets
-  equipment: P-102
-  question: pompe
+  action: ask
+  question: Que signifie un bruit de cavitation sur une pompe centrifuge ?
   expect:
-    http: 403
+    status: abstained
 - id: ACC-05
   category: acces_validation
   user: u-lecteur

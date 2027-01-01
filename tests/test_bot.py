@@ -102,7 +102,7 @@ def test_approbation_par_un_autre_compte(ctx_factory):
     make, wf = ctx_factory
     run(bot.create_ticket(fake_update(TG["u-tech-pompes"]), make("P-101", "|", "T", "|", "D")))
     draft_id = next(iter(wf.drafts))
-    u = fake_update(TG["u-resp"])          # même user_data dans la doublure : l'API doit refuser
+    u = fake_update(TG["u-tech-moteurs"])  # même user_data dans la doublure : l'API doit refuser
     run(bot.approve_cmd(u, make(draft_id)))
     assert "Accès refusé" in u.message.sent[-1][0] and wf.tickets == {}
 

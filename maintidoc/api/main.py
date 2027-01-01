@@ -115,6 +115,10 @@ def create_app(workflow: Workflow | None = None, directory: Directory | None = N
             raise HTTPException(404, str(e).strip("'\"") or "introuvable")
         except ValueError as e:
             raise HTTPException(409, str(e))
+        except RuntimeError as e:
+            if type(e).__name__ == "BudgetExceeded":      # budget d'appels MCP de l'étape 3
+                raise HTTPException(429, str(e))
+            raise
 
     def finish(result: dict) -> dict:
         retrieved = result.get("retrieved")
@@ -164,7 +168,7 @@ def create_app(workflow: Workflow | None = None, directory: Directory | None = N
             question = security.check_question(body.question)
         except ValueError as e:
             raise HTTPException(422, str(e))
-        result = await call("ask", user, question, None, body.thread_id or f"{user.user_id}-default")
+        result = await call("ask", user, question, None, body.thread_id)
         return finish(result)
 
     @app.post("/analyze")
@@ -176,7 +180,7 @@ def create_app(workflow: Workflow | None = None, directory: Directory | None = N
             security.check_image(data)
         except ValueError as e:
             raise HTTPException(422, str(e))
-        result = await call("ask", user, question, data, thread_id or f"{user.user_id}-default")
+        result = await call("ask", user, question, data, thread_id)
         return finish(result)
 
     @app.get("/equipment/{equipment_id}/history")
