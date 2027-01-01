@@ -8,7 +8,9 @@ la même cellule et elle reprend là où elle s'était arrêtée.
 2. generer_questions : un LLM à poids ouverts (Qwen2.5-3B-Instruct) écrit une question en français
    à laquelle le passage répond (méthode InPars). Le passage est donc la bonne réponse.
 3. encoder_corpus + filtrer_et_negatifs :
-   - filtre InPars : la recherche (BM25 ou BGE-M3) doit retrouver le passage dans ses 20 premiers ;
+   - filtre InPars (entraînement seulement) : la recherche (BM25 ou BGE-M3) doit retrouver le passage
+     dans ses 20 premiers. Au test, ces questions sont gardées et comptent comme des échecs de la
+     recherche ; une mesure secondaire est aussi donnée sur les seules questions retrouvées ;
    - négatifs difficiles : les passages les mieux classés par la recherche (fusion RRF de BM25 et
      BGE-M3) qui ne sont pas le bon, pris dans les documents du même jeu (pas de fuite).
 4. juger : contrôle automatique de chaque triplet par un modèle juge à poids ouverts plus gros
@@ -221,10 +223,12 @@ def filtrer_et_negatifs(passages, questions, recherche, n_neg=3, filtre_k=20):
         if i is None:
             stats["passage_absent"] += 1
             continue
-        if i not in r["bm25"][:filtre_k] and i not in r["dense"][:filtre_k]:
-            stats["filtre_inpars"] += 1
-            continue
         pos, jeu = passages[i], split_of(passages[i]["document_id"])
+        trouve = i in r["bm25"][:filtre_k] or i in r["dense"][:filtre_k]
+        if not trouve:
+            stats[f"hors_top{filtre_k}_{jeu}"] += 1
+            if jeu == "train":  # filtre InPars pour l'entraînement seulement : au test, on garde les
+                continue        # questions que la recherche rate (sinon les mesures seraient trop optimistes)
         negs = []
         for j in r["rrf"]:
             p = passages[j]
@@ -241,7 +245,8 @@ def filtrer_et_negatifs(passages, questions, recherche, n_neg=3, filtre_k=20):
             stats["sans_negatif"] += 1
             continue
         gardes.append({**q, "split": jeu, "negative_ids": [passages[j]["element_id"] for j in negs],
-                       "rang_rrf_positif": (r["rrf"].index(i) + 1) if i in r["rrf"] else None})
+                       "rang_rrf_positif": (r["rrf"].index(i) + 1) if i in r["rrf"] else None,
+                       "retrouve_par_recherche": trouve})
     stats["gardes"] = len(gardes)
     return gardes, dict(stats)
 
@@ -329,7 +334,8 @@ def figer(passages, juges, dossier):
                 f.write(json.dumps({"id": f"{jeu}{n:05d}", "query": t["question"], "positive": texte[t["positive_id"]],
                                     "negatives": [texte[x] for x in t["negative_ids"]], "positive_id": t["positive_id"],
                                     "negative_ids": t["negative_ids"], "document_id": t["document_id"],
-                                    "verifie_par": t["verifie_par"]}, ensure_ascii=False) + "\n")
+                                    "verifie_par": t["verifie_par"],
+                                    "retrouve_par_recherche": t.get("retrouve_par_recherche", True)}, ensure_ascii=False) + "\n")
         gel[jeu] = {"n": len(rows), "sha256": sha256(path), "documents": sorted({t["document_id"] for t in rows})}
     assert not set(gel["train"]["documents"]) & set(gel["test"]["documents"]), "fuite : document dans les deux jeux"
     (dossier / "jeux_figes.json").write_text(json.dumps(gel, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -360,6 +366,9 @@ def mesurer(passages, test_rows, recherche, rerankers: dict):
             runs[nom][q] = [ids[i] for i in ordre] + [ids[i] for i in r["rrf"][CANDIDATS_RERANK:]]
         durees[nom] = round(time.perf_counter() - t0, 1)
     resultats = {nom: evaluate(run, qrels) for nom, run in runs.items()}
+    # mesure secondaire : seulement les questions que la recherche retrouvait dans ses 20 premiers
+    qrels_trouves = {r["query"]: {r["positive_id"]} for r in test_rows if r.get("retrouve_par_recherche", True)}
+    resultats_trouves = {nom: evaluate(run, qrels_trouves) for nom, run in runs.items()}
     noms = list(rerankers)
     tests = {}
     if len(noms) == 2:
@@ -373,5 +382,5 @@ def mesurer(passages, test_rows, recherche, rerankers: dict):
     for r in test_rows:
         q, pid = r["query"], r["positive_id"]
         rangs.append({"id": r["id"], **{nom: (run[q].index(pid) + 1 if pid in run[q] else None) for nom, run in runs.items()}})
-    return {"resultats": resultats, "tests_randomisation": tests, "durees_rerank_s": durees,
+    return {"resultats": resultats, "resultats_questions_retrouvees": resultats_trouves, "tests_randomisation": tests, "durees_rerank_s": durees,
             "n_questions": len(qs), "candidats_reclasses": CANDIDATS_RERANK, "rangs_par_question": rangs}
