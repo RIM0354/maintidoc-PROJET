@@ -5,6 +5,15 @@ L4.4 tests et scénarios de sécurité, L4.5 rapport d'évaluation, L4.6 documen
 Fiche de limites : [FICHE_LIMITES.md](FICHE_LIMITES.md) · rapports mesurés : [doublure](evaluation_etape4.md),
 [vrai graphe de l'étape 3](evaluation_etape4_graphe_etape3.md). La branche contient aussi l'étape 3 (fusionnée), voir [ETAPE3.md](ETAPE3.md).
 
+## 0. Ce qui est réel, ce qui est fictif
+
+| Élément | Statut |
+|---|---|
+| Utilisateurs (`u-tech-pompes`, `u-resp`...), équipements (`P-101`, `M-201`...), historique des interventions, tickets | **fictifs** (données de démonstration de l'étape 3) |
+| Mode démo (`build_etape3_demo`) : 3 passages `DEMO-POMPES`, `DEMO-MOTEURS`, `DEMO-PIEGE` | **fictifs**, écrits pour la démo ; aucun vrai manuel n'est cité |
+| Mode réel (`build_etape3_reel`) : passages indexés dans PGVector (article « Attention », manuels libres de droits de l'étape 2) | **réels** ; seules des pages vraiment récupérées peuvent être citées |
+| Graphe LangGraph, serveur MCP, règles d'accès et d'approbation, API, bot Discord | code réel, testé |
+
 ## 1. Architecture
 
 ```

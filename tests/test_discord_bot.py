@@ -27,7 +27,7 @@ def run(c):
 def test_parcours_complet(env):
     h, wf, _ = env
     uid = DC["u-tech-pompes"]
-    assert "TM-5-692-2" in run(h.ask(uid, "bruit de cavitation pompe")).text
+    assert "DEMO-POMPES" in run(h.ask(uid, "bruit de cavitation pompe")).text
     assert "Précision" in run(h.analyze(uid, PNG, "")).text
     assert "joint" in run(h.history(uid, "p-101")).text
     r = run(h.create_ticket(uid, "P-101", "Cavitation", "Bruit à l'aspiration"))

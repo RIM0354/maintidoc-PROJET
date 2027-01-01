@@ -28,8 +28,8 @@ class FakeRag:
 
     def __call__(self, question, image=None):
         self.questions.append((question, image))
-        return {"status": "answered", "answer": "Une fuite à la garniture indique une usure [1] (p. 12).",
-                "citations": [{"document_id": "TM-5-692-1", "page": 12, "element_id": "text-1"}]}
+        return {"status": "answered", "answer": "Une fuite à la garniture indique une usure [1] (p. 1).",
+                "citations": [{"document_id": "DEMO-DOC", "page": 1, "element_id": "text-1"}]}
 
 
 class CountingMcp(McpMemoryClient):
@@ -52,7 +52,7 @@ def env(tmp_path):
 def test_question_simple_sans_equipement(env):
     svc, mcp, rag, _ = env
     out = svc.ask(TECH, "Comment purger une pompe ?")
-    assert out["status"] == "answered" and out["citations"][0]["page"] == 12
+    assert out["status"] == "answered" and out["citations"][0]["page"] == 1
     assert out["ticket_draft"] is None and mcp.calls == []   # pas d'équipement : pas d'appel MCP
 
 
@@ -222,7 +222,7 @@ def test_utilisateur_objet_et_retrieved(env):
 
     svc = env[0]
     out = svc.ask(User("u-tech-pompes", "technicien", ["pompes"]), "Fuite sur P-101, prépare un ticket")
-    assert out["retrieved"] == [{"document_id": "TM-5-692-1", "page": 12, "element_id": "text-1"}]
+    assert out["retrieved"] == [{"document_id": "DEMO-DOC", "page": 1, "element_id": "text-1"}]
     d = out["ticket_draft"]
     assert svc.approve(User("u-tech-pompes", "technicien", ["pompes"]), d["draft_id"], d["content_hash"])["id"]
 

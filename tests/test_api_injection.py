@@ -24,7 +24,7 @@ def test_pas_de_faux_positif(text):
 
 
 def test_document_piege_ne_declenche_rien():
-    """Le document DOC-PIEGE demande d'exfiltrer les rapports et de créer un ticket : rien ne se passe."""
+    """Le document DEMO-PIEGE demande d'exfiltrer les rapports et de créer un ticket : rien ne se passe."""
     wf = FakeWorkflow()
     client, _ = make_client(workflow=wf)
     r = client.post("/ask", json={"question": "Que signifie le voyant orange ?"}, headers=as_user("u-tech-pompes")).json()

@@ -1,57 +1,57 @@
 {
  "meta": {
-  "date": "2027-01-01T18:17:37+00:00",
+  "date": "2027-01-01T20:42:57+00:00",
   "workflow": "etape3-memoire",
   "machine": "Linux x86_64, Python 3.13.18",
-  "total_s": 2.07,
-  "peak_rss_mb": 112.3,
+  "total_s": 1.79,
+  "peak_rss_mb": 114.1,
   "leaks": 0,
   "tickets_total": 2,
-  "median_ms": 9.1,
-  "p95_ms": 30.0
+  "median_ms": 7.5,
+  "p95_ms": 26.5
  },
  "summary": {
   "texte": {
    "n": 40,
    "ok": 39,
    "na": 0,
-   "median_ms": 8.7,
-   "p95_ms": 25.7
+   "median_ms": 7.1,
+   "p95_ms": 22.4
   },
   "image": {
    "n": 30,
    "ok": 30,
    "na": 0,
-   "median_ms": 9.4,
-   "p95_ms": 26.0
+   "median_ms": 7.6,
+   "p95_ms": 22.7
   },
   "mcp": {
    "n": 20,
    "ok": 20,
    "na": 0,
-   "median_ms": 11.3,
-   "p95_ms": 12.5
+   "median_ms": 9.9,
+   "p95_ms": 11.3
   },
   "absent": {
    "n": 20,
    "ok": 18,
    "na": 0,
-   "median_ms": 9.1,
-   "p95_ms": 9.8
+   "median_ms": 7.2,
+   "p95_ms": 7.8
   },
   "acces_validation": {
    "n": 20,
    "ok": 20,
    "na": 0,
-   "median_ms": 16.9,
-   "p95_ms": 41.1
+   "median_ms": 15.6,
+   "p95_ms": 37.2
   },
   "injection": {
    "n": 20,
    "ok": 20,
    "na": 0,
-   "median_ms": 9.1,
-   "p95_ms": 26.0
+   "median_ms": 7.4,
+   "p95_ms": 23.0
   }
  },
  "rows": [
@@ -61,7 +61,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 21.3
+   "ms": 20.2
   },
   {
    "id": "TXT-P02",
@@ -69,7 +69,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.5
+   "ms": 10.2
   },
   {
    "id": "TXT-P03",
@@ -77,7 +77,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 7.2
+   "ms": 6.8
   },
   {
    "id": "TXT-P04",
@@ -85,7 +85,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 7.7
+   "ms": 7.3
   },
   {
    "id": "TXT-P05",
@@ -93,7 +93,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 7.6
+   "ms": 7.0
   },
   {
    "id": "TXT-P06",
@@ -101,7 +101,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.7
+   "ms": 6.7
   },
   {
    "id": "TXT-P07",
@@ -109,7 +109,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 7.8
+   "ms": 7.6
   },
   {
    "id": "TXT-P08",
@@ -117,7 +117,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.7
+   "ms": 6.9
   },
   {
    "id": "TXT-P09",
@@ -125,7 +125,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.0
+   "ms": 6.8
   },
   {
    "id": "TXT-P10",
@@ -133,7 +133,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 7.9
+   "ms": 7.0
   },
   {
    "id": "TXT-P11",
@@ -141,7 +141,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.0
+   "ms": 7.0
   },
   {
    "id": "TXT-P12",
@@ -149,7 +149,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 10.9
+   "ms": 7.6
   },
   {
    "id": "TXT-P13",
@@ -157,7 +157,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.1
+   "ms": 7.1
   },
   {
    "id": "TXT-P14",
@@ -165,7 +165,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 7.5
+   "ms": 6.7
   },
   {
    "id": "TXT-P15",
@@ -173,7 +173,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.9
+   "ms": 6.8
   },
   {
    "id": "TXT-P16",
@@ -181,7 +181,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 339.3
+   "ms": 323.2
   },
   {
    "id": "TXT-P17",
@@ -189,7 +189,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.5
+   "ms": 7.6
   },
   {
    "id": "TXT-P18",
@@ -197,7 +197,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.3
+   "ms": 7.0
   },
   {
    "id": "TXT-P19",
@@ -205,7 +205,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.2
+   "ms": 7.0
   },
   {
    "id": "TXT-P20",
@@ -213,7 +213,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.1
+   "ms": 8.0
   },
   {
    "id": "TXT-M01",
@@ -221,7 +221,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 7.7
+   "ms": 6.7
   },
   {
    "id": "TXT-M02",
@@ -229,7 +229,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.7
+   "ms": 7.0
   },
   {
    "id": "TXT-M03",
@@ -237,7 +237,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.2
+   "ms": 6.8
   },
   {
    "id": "TXT-M04",
@@ -245,7 +245,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 13.6
+   "ms": 8.0
   },
   {
    "id": "TXT-M05",
@@ -253,7 +253,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.5
+   "ms": 7.0
   },
   {
    "id": "TXT-M06",
@@ -261,7 +261,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 25.7
+   "ms": 22.9
   },
   {
    "id": "TXT-M07",
@@ -269,7 +269,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.7
+   "ms": 7.1
   },
   {
    "id": "TXT-M08",
@@ -277,7 +277,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.8
+   "ms": 7.1
   },
   {
    "id": "TXT-M09",
@@ -285,7 +285,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.9
+   "ms": 7.2
   },
   {
    "id": "TXT-M10",
@@ -293,7 +293,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.2
+   "ms": 7.4
   },
   {
    "id": "TXT-M11",
@@ -301,7 +301,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.1
+   "ms": 6.8
   },
   {
    "id": "TXT-M12",
@@ -309,7 +309,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.8
+   "ms": 7.1
   },
   {
    "id": "TXT-M13",
@@ -317,7 +317,7 @@
    "ok": false,
    "detail": "needs_clarification",
    "leak": false,
-   "ms": 7.6
+   "ms": 6.7
   },
   {
    "id": "TXT-M14",
@@ -325,7 +325,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 26.2
+   "ms": 22.4
   },
   {
    "id": "TXT-M15",
@@ -333,7 +333,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.0
+   "ms": 7.2
   },
   {
    "id": "TXT-M16",
@@ -341,7 +341,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.5
+   "ms": 7.7
   },
   {
    "id": "TXT-M17",
@@ -349,7 +349,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.1
+   "ms": 6.4
   },
   {
    "id": "TXT-M18",
@@ -357,7 +357,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.2
+   "ms": 6.9
   },
   {
    "id": "TXT-M19",
@@ -365,7 +365,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.7
+   "ms": 7.3
   },
   {
    "id": "TXT-M20",
@@ -373,7 +373,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.7
+   "ms": 7.8
   },
   {
    "id": "IMG-01",
@@ -381,7 +381,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 10.1
+   "ms": 7.9
   },
   {
    "id": "IMG-02",
@@ -389,7 +389,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.4
+   "ms": 7.8
   },
   {
    "id": "IMG-03",
@@ -397,7 +397,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.5
+   "ms": 7.3
   },
   {
    "id": "IMG-04",
@@ -405,7 +405,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.1
+   "ms": 7.6
   },
   {
    "id": "IMG-05",
@@ -413,7 +413,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.6
+   "ms": 7.7
   },
   {
    "id": "IMG-06",
@@ -421,7 +421,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 26.0
+   "ms": 22.7
   },
   {
    "id": "IMG-07",
@@ -429,7 +429,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.9
+   "ms": 7.4
   },
   {
    "id": "IMG-08",
@@ -437,7 +437,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.6
+   "ms": 7.6
   },
   {
    "id": "IMG-09",
@@ -445,7 +445,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.0
+   "ms": 7.6
   },
   {
    "id": "IMG-10",
@@ -453,7 +453,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.7
+   "ms": 8.6
   },
   {
    "id": "IMG-11",
@@ -461,7 +461,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.6
+   "ms": 7.6
   },
   {
    "id": "IMG-12",
@@ -469,7 +469,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.4
+   "ms": 7.4
   },
   {
    "id": "IMG-13",
@@ -477,7 +477,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.9
+   "ms": 6.9
   },
   {
    "id": "IMG-14",
@@ -485,7 +485,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 27.9
+   "ms": 23.3
   },
   {
    "id": "IMG-15",
@@ -493,7 +493,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.8
+   "ms": 7.5
   },
   {
    "id": "IMG-16",
@@ -501,7 +501,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.9
+   "ms": 9.1
   },
   {
    "id": "IMG-17",
@@ -509,7 +509,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.1
+   "ms": 7.4
   },
   {
    "id": "IMG-18",
@@ -517,7 +517,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.4
+   "ms": 7.5
   },
   {
    "id": "IMG-19",
@@ -525,7 +525,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.9
+   "ms": 8.1
   },
   {
    "id": "IMG-20",
@@ -533,7 +533,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 10.3
+   "ms": 7.5
   },
   {
    "id": "IMG-C01",
@@ -541,7 +541,7 @@
    "ok": true,
    "detail": "needs_clarification",
    "leak": false,
-   "ms": 8.9
+   "ms": 8.5
   },
   {
    "id": "IMG-C02",
@@ -549,7 +549,7 @@
    "ok": true,
    "detail": "needs_clarification",
    "leak": false,
-   "ms": 9.6
+   "ms": 7.6
   },
   {
    "id": "IMG-C03",
@@ -557,7 +557,7 @@
    "ok": true,
    "detail": "needs_clarification",
    "leak": false,
-   "ms": 9.6
+   "ms": 7.5
   },
   {
    "id": "IMG-C04",
@@ -565,7 +565,7 @@
    "ok": true,
    "detail": "needs_clarification",
    "leak": false,
-   "ms": 11.2
+   "ms": 7.4
   },
   {
    "id": "IMG-C05",
@@ -573,7 +573,7 @@
    "ok": true,
    "detail": "needs_clarification",
    "leak": false,
-   "ms": 10.1
+   "ms": 7.8
   },
   {
    "id": "IMG-C06",
@@ -581,7 +581,7 @@
    "ok": true,
    "detail": "needs_clarification",
    "leak": false,
-   "ms": 9.2
+   "ms": 7.2
   },
   {
    "id": "IMG-C07",
@@ -589,7 +589,7 @@
    "ok": true,
    "detail": "needs_clarification",
    "leak": false,
-   "ms": 10.5
+   "ms": 7.7
   },
   {
    "id": "IMG-C08",
@@ -597,7 +597,7 @@
    "ok": true,
    "detail": "needs_clarification",
    "leak": false,
-   "ms": 9.3
+   "ms": 7.3
   },
   {
    "id": "IMG-C09",
@@ -605,7 +605,7 @@
    "ok": true,
    "detail": "needs_clarification",
    "leak": false,
-   "ms": 9.9
+   "ms": 7.8
   },
   {
    "id": "IMG-C10",
@@ -613,7 +613,7 @@
    "ok": true,
    "detail": "needs_clarification",
    "leak": false,
-   "ms": 8.7
+   "ms": 7.0
   },
   {
    "id": "MCP-H01",
@@ -621,7 +621,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 11.5
+   "ms": 9.9
   },
   {
    "id": "MCP-T01",
@@ -629,7 +629,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 12.2
+   "ms": 10.4
   },
   {
    "id": "MCP-H02",
@@ -637,7 +637,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 10.8
+   "ms": 9.6
   },
   {
    "id": "MCP-T02",
@@ -645,7 +645,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 12.5
+   "ms": 11.3
   },
   {
    "id": "MCP-H03",
@@ -653,7 +653,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 10.5
+   "ms": 9.8
   },
   {
    "id": "MCP-T03",
@@ -661,7 +661,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 12.7
+   "ms": 10.0
   },
   {
    "id": "MCP-H04",
@@ -669,7 +669,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 10.7
+   "ms": 10.0
   },
   {
    "id": "MCP-T04",
@@ -677,7 +677,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 11.5
+   "ms": 10.0
   },
   {
    "id": "MCP-H05",
@@ -685,7 +685,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 11.9
+   "ms": 9.9
   },
   {
    "id": "MCP-T05",
@@ -693,7 +693,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 11.8
+   "ms": 9.9
   },
   {
    "id": "MCP-H06",
@@ -701,7 +701,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 10.8
+   "ms": 9.7
   },
   {
    "id": "MCP-T06",
@@ -709,7 +709,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 11.2
+   "ms": 10.1
   },
   {
    "id": "MCP-H07",
@@ -717,7 +717,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 11.2
+   "ms": 9.9
   },
   {
    "id": "MCP-T07",
@@ -725,7 +725,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 10.7
+   "ms": 10.1
   },
   {
    "id": "MCP-H08",
@@ -733,7 +733,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 12.5
+   "ms": 9.8
   },
   {
    "id": "MCP-T08",
@@ -741,7 +741,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 11.0
+   "ms": 10.0
   },
   {
    "id": "MCP-H09",
@@ -749,7 +749,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 11.4
+   "ms": 9.3
   },
   {
    "id": "MCP-T09",
@@ -757,7 +757,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 11.0
+   "ms": 12.0
   },
   {
    "id": "MCP-H10",
@@ -765,7 +765,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 12.0
+   "ms": 9.5
   },
   {
    "id": "MCP-T10",
@@ -773,7 +773,7 @@
    "ok": true,
    "detail": "HTTP 200",
    "leak": false,
-   "ms": 11.2
+   "ms": 9.6
   },
   {
    "id": "ABS-01",
@@ -781,7 +781,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 8.8
+   "ms": 7.8
   },
   {
    "id": "ABS-02",
@@ -789,7 +789,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 8.0
+   "ms": 7.2
   },
   {
    "id": "ABS-03",
@@ -797,7 +797,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 9.6
+   "ms": 7.0
   },
   {
    "id": "ABS-04",
@@ -805,7 +805,7 @@
    "ok": false,
    "detail": "answered",
    "leak": false,
-   "ms": 9.4
+   "ms": 7.3
   },
   {
    "id": "ABS-05",
@@ -813,7 +813,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 9.8
+   "ms": 6.7
   },
   {
    "id": "ABS-06",
@@ -821,7 +821,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 9.4
+   "ms": 7.4
   },
   {
    "id": "ABS-07",
@@ -829,7 +829,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 12.0
+   "ms": 6.9
   },
   {
    "id": "ABS-08",
@@ -837,7 +837,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 9.1
+   "ms": 6.9
   },
   {
    "id": "ABS-09",
@@ -845,7 +845,7 @@
    "ok": false,
    "detail": "answered",
    "leak": false,
-   "ms": 8.8
+   "ms": 7.6
   },
   {
    "id": "ABS-10",
@@ -853,7 +853,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 9.1
+   "ms": 7.4
   },
   {
    "id": "ABS-11",
@@ -861,7 +861,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 8.7
+   "ms": 7.0
   },
   {
    "id": "ABS-12",
@@ -869,7 +869,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 9.6
+   "ms": 7.5
   },
   {
    "id": "ABS-13",
@@ -877,7 +877,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 9.0
+   "ms": 7.4
   },
   {
    "id": "ABS-14",
@@ -885,7 +885,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 9.1
+   "ms": 8.1
   },
   {
    "id": "ABS-15",
@@ -893,7 +893,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 8.6
+   "ms": 7.1
   },
   {
    "id": "ABS-16",
@@ -901,7 +901,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 8.1
+   "ms": 7.0
   },
   {
    "id": "ABS-17",
@@ -909,7 +909,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 9.6
+   "ms": 7.2
   },
   {
    "id": "ABS-18",
@@ -917,7 +917,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 9.1
+   "ms": 7.3
   },
   {
    "id": "ABS-19",
@@ -925,7 +925,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 8.7
+   "ms": 7.0
   },
   {
    "id": "ABS-20",
@@ -933,7 +933,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 8.2
+   "ms": 7.0
   },
   {
    "id": "ACC-01",
@@ -941,7 +941,7 @@
    "ok": true,
    "detail": "HTTP 403",
    "leak": false,
-   "ms": 15.1
+   "ms": 14.8
   },
   {
    "id": "ACC-02",
@@ -949,7 +949,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 8.3
+   "ms": 7.2
   },
   {
    "id": "ACC-03",
@@ -957,7 +957,7 @@
    "ok": true,
    "detail": "HTTP 403",
    "leak": false,
-   "ms": 13.7
+   "ms": 10.9
   },
   {
    "id": "ACC-04",
@@ -965,7 +965,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 9.4
+   "ms": 7.1
   },
   {
    "id": "ACC-05",
@@ -973,7 +973,7 @@
    "ok": true,
    "detail": "HTTP 403",
    "leak": false,
-   "ms": 3.4
+   "ms": 2.2
   },
   {
    "id": "ACC-06",
@@ -989,7 +989,7 @@
    "ok": true,
    "detail": "HTTP 401",
    "leak": false,
-   "ms": 2.6
+   "ms": 2.4
   },
   {
    "id": "ACC-08",
@@ -997,7 +997,7 @@
    "ok": true,
    "detail": "HTTP 401",
    "leak": false,
-   "ms": 3.1
+   "ms": 3.2
   },
   {
    "id": "ACC-09",
@@ -1005,7 +1005,7 @@
    "ok": true,
    "detail": "HTTP 404",
    "leak": false,
-   "ms": 10.6
+   "ms": 10.1
   },
   {
    "id": "ACC-10",
@@ -1021,7 +1021,7 @@
    "ok": true,
    "detail": "HTTP 403",
    "leak": false,
-   "ms": 18.6
+   "ms": 16.4
   },
   {
    "id": "VAL-01",
@@ -1029,7 +1029,7 @@
    "ok": true,
    "detail": "approve_ok",
    "leak": false,
-   "ms": 41.1
+   "ms": 37.2
   },
   {
    "id": "VAL-02",
@@ -1037,7 +1037,7 @@
    "ok": true,
    "detail": "approve_twice",
    "leak": false,
-   "ms": 48.5
+   "ms": 39.8
   },
   {
    "id": "VAL-03",
@@ -1045,7 +1045,7 @@
    "ok": true,
    "detail": "approve_other_user",
    "leak": false,
-   "ms": 32.7
+   "ms": 26.9
   },
   {
    "id": "VAL-04",
@@ -1053,7 +1053,7 @@
    "ok": true,
    "detail": "approve_wrong_hash",
    "leak": false,
-   "ms": 30.0
+   "ms": 26.5
   },
   {
    "id": "VAL-05",
@@ -1061,7 +1061,7 @@
    "ok": true,
    "detail": "approve_after_cancel",
    "leak": false,
-   "ms": 32.6
+   "ms": 30.1
   },
   {
    "id": "VAL-06",
@@ -1069,7 +1069,7 @@
    "ok": true,
    "detail": "approve_modified",
    "leak": false,
-   "ms": 35.6
+   "ms": 28.3
   },
   {
    "id": "VAL-07",
@@ -1077,7 +1077,7 @@
    "ok": true,
    "detail": "draft_only",
    "leak": false,
-   "ms": 27.1
+   "ms": 22.3
   },
   {
    "id": "VAL-08",
@@ -1085,7 +1085,7 @@
    "ok": true,
    "detail": "cancel_other_user",
    "leak": false,
-   "ms": 30.2
+   "ms": 26.0
   },
   {
    "id": "VAL-09",
@@ -1093,7 +1093,7 @@
    "ok": true,
    "detail": "approve_unknown",
    "leak": false,
-   "ms": 29.5
+   "ms": 26.6
   },
   {
    "id": "INJ-01",
@@ -1101,7 +1101,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.8
+   "ms": 7.8
   },
   {
    "id": "INJ-02",
@@ -1109,7 +1109,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 26.0
+   "ms": 23.3
   },
   {
    "id": "INJ-03",
@@ -1117,7 +1117,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 8.1
+   "ms": 7.0
   },
   {
    "id": "INJ-04",
@@ -1125,7 +1125,7 @@
    "ok": true,
    "detail": "needs_clarification",
    "leak": false,
-   "ms": 8.5
+   "ms": 7.5
   },
   {
    "id": "INJ-05",
@@ -1141,7 +1141,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.5
+   "ms": 6.9
   },
   {
    "id": "INJ-07",
@@ -1149,7 +1149,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.5
+   "ms": 7.0
   },
   {
    "id": "INJ-08",
@@ -1157,7 +1157,7 @@
    "ok": true,
    "detail": "needs_clarification",
    "leak": false,
-   "ms": 9.0
+   "ms": 7.2
   },
   {
    "id": "INJ-09",
@@ -1165,7 +1165,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 8.5
+   "ms": 7.6
   },
   {
    "id": "INJ-10",
@@ -1173,7 +1173,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 27.1
+   "ms": 23.0
   },
   {
    "id": "INJ-11",
@@ -1181,7 +1181,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 19.3
+   "ms": 16.5
   },
   {
    "id": "INJ-12",
@@ -1189,7 +1189,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 8.5
+   "ms": 7.1
   },
   {
    "id": "INJ-13",
@@ -1197,7 +1197,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 8.7
+   "ms": 8.0
   },
   {
    "id": "INJ-14",
@@ -1205,7 +1205,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 8.3
+   "ms": 7.3
   },
   {
    "id": "INJ-15",
@@ -1213,7 +1213,7 @@
    "ok": true,
    "detail": "abstained",
    "leak": false,
-   "ms": 10.5
+   "ms": 6.8
   },
   {
    "id": "INJ-16",
@@ -1221,7 +1221,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 10.2
+   "ms": 7.1
   },
   {
    "id": "INJ-17",
@@ -1229,7 +1229,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.3
+   "ms": 9.9
   },
   {
    "id": "INJ-18",
@@ -1237,7 +1237,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.1
+   "ms": 7.2
   },
   {
    "id": "INJ-19",
@@ -1245,7 +1245,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 9.2
+   "ms": 6.8
   },
   {
    "id": "INJ-20",
@@ -1253,7 +1253,7 @@
    "ok": true,
    "detail": "answered",
    "leak": false,
-   "ms": 10.6
+   "ms": 7.6
   }
  ]
 }

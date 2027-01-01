@@ -45,7 +45,7 @@ def test_pas_de_fuite_entre_groupes(client):
     assert client.get("/equipment/P-101/history", headers=h).status_code == 200
     # la réponse ne cite jamais un document du groupe « moteurs »
     r = client.post("/ask", json={"question": "échauffement des roulements du moteur électrique"}, headers=h).json()
-    assert all(c["document_id"] != "NEETS-05" for c in r["citations"])
+    assert all(c["document_id"] != "DEMO-MOTEURS" for c in r["citations"])
     assert r["status"] == "abstained"
 
 

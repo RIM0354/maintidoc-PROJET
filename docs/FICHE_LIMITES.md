@@ -10,6 +10,10 @@ des interventions et tickets via MCP ; brouillons de tickets créés seulement a
 - Il ne crée **aucun ticket sans clic d'approbation** de la personne qui l'a demandé.
 - Il ne donne pas de pourcentage de confiance : les incertitudes sont écrites en mots.
 
+## Données fictives
+Équipements, historique, tickets et utilisateurs sont fictifs. En mode démo, les sources citées (`DEMO-*`) sont des textes
+écrits pour la démonstration, pas des manuels.
+
 ## Limites connues
 | Domaine | Limite | Conséquence |
 |---|---|---|

@@ -12,7 +12,7 @@ def test_parcours_complet():
     # 1. photo + question -> réponse sourcée
     r = client.post("/analyze", files={"image": ("p.png", PNG, "image/png")},
                     data={"question": "bruit de cavitation sur la pompe"}, headers=h).json()
-    assert r["status"] == "answered" and r["citations"][0]["document_id"] == "TM-5-692-2"
+    assert r["status"] == "answered" and r["citations"][0]["document_id"] == "DEMO-POMPES"
     # 2. photo sans question -> clarification
     r = client.post("/analyze", files={"image": ("p.png", PNG, "image/png")}, data={"question": ""}, headers=h).json()
     assert r["status"] == "needs_clarification" and r["clarification_question"]
@@ -65,10 +65,10 @@ def test_api_avec_le_vrai_graphe_de_l_etape3(monkeypatch, tmp_path):
     client, _ = make_client(workflow=build_etape3_demo())
     h = as_user("u-tech-pompes")
     r = client.post("/ask", json={"question": "bruit de cavitation sur la pompe"}, headers=h).json()
-    assert r["status"] == "answered" and r["citations"][0]["document_id"] == "TM-5-692-2"
+    assert r["status"] == "answered" and r["citations"][0]["document_id"] == "DEMO-POMPES"
     # question sur l'autre famille : aucun document « moteurs » ne sort
     r = client.post("/ask", json={"question": "roulements du moteur électrique qui chauffent"}, headers=h).json()
-    assert all(c["document_id"] != "NEETS-05" for c in r["citations"])
+    assert all(c["document_id"] != "DEMO-MOTEURS" for c in r["citations"])
     assert client.get("/equipment/M-201/history", headers=h).status_code == 403
     hist = client.get("/equipment/P-101/history", headers=h).json()["history"]
     assert hist

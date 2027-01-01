@@ -59,7 +59,7 @@ def test_parcours_telegram_ask_ticket_approve(ctx_factory):
     tid = TG["u-tech-pompes"]
     u = fake_update(tid)
     run(bot.ask(u, make("bruit", "de", "cavitation", "pompe")))
-    assert "TM-5-692-2" in u.message.sent[-1][0]
+    assert "DEMO-POMPES" in u.message.sent[-1][0]
     u = fake_update(tid)
     run(bot.history(u, make("p-101")))
     assert "joint" in u.message.sent[-1][0]
