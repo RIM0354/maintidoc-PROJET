@@ -110,9 +110,12 @@ def doc_of(element_id: str) -> str:
 
 
 # Jeu de test fixé par document (pas de fuite : aucun passage d'un document de test n'est vu à
-# l'entraînement). Choix : un manuel « pompes » et un manuel « fiabilité », ceux qui avaient le plus
-# de questions générées au 1er janvier 2027.
-TEST_DOCUMENTS = {"USARMY-TM-5-813-9", "USARMY-TM-5-698-1"}
+# l'entraînement). 6 documents sur 30 (environ 20 %), choisis AVANT la génération du grand jeu
+# (1er janvier 2027, 21:15) pour couvrir les deux familles : pompes et hydraulique (TM 5-813-9,
+# Unwin), moteurs et électricité (Behrend, Kapp, Electric motor drive), fiabilité (TM 5-698-1).
+# Les 2 premiers étaient déjà le test du petit essai du soir.
+TEST_DOCUMENTS = {"USARMY-TM-5-813-9", "USARMY-TM-5-698-1", "IA-treatiseonhydrau00unwirich",
+                  "IA-inductionmotorot00behrrich", "IA-alternatecurrent00kapprich", "IA-electricmotordri00newyrich"}
 
 
 def split_of(document_id: str) -> str:
