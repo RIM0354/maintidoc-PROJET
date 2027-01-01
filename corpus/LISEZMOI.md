@@ -34,6 +34,11 @@ Doute restant, dit honnêtement : les manuels de l'armée et de la marine améri
 manuels disent eux-mêmes qu'ils ne sont « pas soumis au droit d'auteur », sans limite de pays, et sont
 diffusés sans restriction (« distribution is unlimited ») ; on les garde, mais ce point est une limite.
 
+Matériel de tiers relevé dans les 30 documents et jugé compatible avec la règle : citations courtes
+(Behrend cite Kapp, mort en 1922, et Sumec et Eichberg) ; données et planches fournies « by the
+courtesy of » des constructeurs de 1889 et 1895 (Kapp, Thompson) : ce sont des personnes morales, et leurs
+œuvres sont libres 70 ans après publication ; Hobart reprend ses propres articles.
+
 ## Documents écartés
 
 `corpus/exclus.csv` liste les documents testés puis écartés, avec la phrase qui justifie l'exclusion
