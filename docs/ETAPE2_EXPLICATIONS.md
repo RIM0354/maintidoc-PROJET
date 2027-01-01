@@ -2,7 +2,7 @@
 
 Cette note suit l'ordre du travail. Pour chaque morceau : ce que c'est, pourquoi, et où est le code.
 
-## 1. Le corpus : 16 documents libres partout (objectif 30 non atteint pour l'instant)
+## 1. Le corpus : 30 documents libres partout
 
 - **Ce que demande le cahier des charges V2 (§2)** : 30 à 50 documents *autorisés*, sur deux familles
   d'équipements. Nos familles : **pompes** et **moteurs électriques**.
