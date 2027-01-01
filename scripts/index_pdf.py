@@ -1,4 +1,4 @@
-"""Étape 2 : extrait le PDF, calcule les embeddings et les stocke dans PGVector."""
+"""Étape 2 : extrait le PDF, calcule les embeddings et range texte et tableaux dans deux tables PGVector."""
 import sys
 from pathlib import Path
 
@@ -14,12 +14,13 @@ nodes = extract_nodes(pdf)
 print("Nœuds extraits :", dict(Counter(n.metadata["type"] for n in nodes)))
 
 embed_model = get_embed_model()
-index = build_index(nodes, embed_model)
-print(f"{len(nodes)} nœuds indexés dans PGVector.")
+indexes = build_index(nodes, embed_model)
+print("Indexés dans PGVector : texte -> data_maintidoc_text, tableaux -> data_maintidoc_tables")
 
-# Test de recherche par similarité
-for q in ["How many attention heads does the base model use?", "BLEU score on English-to-German"]:
-    print(f"\nQ: {q}")
-    for r in index.as_retriever(similarity_top_k=3, embed_model=embed_model).retrieve(q):
+# Test de recherche par similarité, séparément dans chaque table
+for kind, q in [("text", "How many attention heads does the base model use?"),
+                ("table", "BLEU score on English-to-German")]:
+    print(f"\n[{kind}] Q: {q}")
+    for r in indexes[kind].as_retriever(similarity_top_k=3, embed_model=embed_model).retrieve(q):
         m = r.node.metadata
-        print(f"  score={r.score:.3f} [{m['type']}] page {m['page']} : {r.node.text[:90]!r}")
+        print(f"  score={r.score:.3f} page {m['page']} : {r.node.text[:90]!r}")

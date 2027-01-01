@@ -1,4 +1,4 @@
-"""Chaîne complète d'ingestion d'un PDF : extraction -> index texte -> images."""
+"""Chaîne complète d'ingestion d'un PDF : extraction -> tables texte et tableaux -> images."""
 from collections import Counter
 from pathlib import Path
 
@@ -7,6 +7,7 @@ from maintidoc.index import build_index, get_embed_model
 
 
 def ingest_pdf(pdf_path: Path, with_images: bool = True) -> dict:
+    """Indexe un PDF (réindexer le même fichier remplace ses anciens nœuds). Renvoie le nombre de nœuds par type."""
     nodes = extract_nodes(pdf_path)
     embed_model = get_embed_model()
     build_index(nodes, embed_model)
