@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from langchain_core.messages import AIMessage, ToolMessage  # noqa: E402
+from langchain_core.messages import AIMessage  # noqa: E402
 
 from maintidoc.agent import build_agent  # noqa: E402
 from maintidoc.rag import LLM_MODEL, RagPipeline  # noqa: E402
@@ -39,24 +39,37 @@ QUESTIONS = [
 PHOTO = ("data/images/page03_img1.png", "What does this diagram show? Which part of the document describes it?")
 
 
+def sources_json(ans):
+    return [{"ref": x.ref, "page": x.page, "type": x.type, "score": round(x.score or 0, 3),
+             "image": x.image_path, "legende": x.caption} for x in ans.sources]
+
+
 def run_rag(pipeline, question):
     t = time.perf_counter()
     ans = pipeline.answer(question)
     return {"reponse": ans.text, "duree_s": round(time.perf_counter() - t, 1),
-            "sources": [{"ref": s.ref, "page": s.page, "type": s.type, "score": round(s.score or 0, 3)}
-                        for s in ans.sources]}
+            "sources": sources_json(ans), "citees": [x.ref for x in ans.cited()]}
 
 
 def run_agent(agent, question, thread_id):
     t = time.perf_counter()
-    out = agent.invoke({"messages": [{"role": "user", "content": question}]},
-                       {"configurable": {"thread_id": thread_id}})
-    msgs = out["messages"]
+    ans = agent.ask(question, thread_id)
+    duree = round(time.perf_counter() - t, 1)
+    msgs = agent.graph.get_state({"configurable": {"thread_id": thread_id}}).values["messages"]
     calls = [{"outil": c["name"], "requete": c["args"].get("query")}
              for m in msgs if isinstance(m, AIMessage) for c in m.tool_calls]
-    results = [m.content[:300] for m in msgs if isinstance(m, ToolMessage)]
-    return {"reponse": msgs[-1].content, "duree_s": round(time.perf_counter() - t, 1),
-            "outils_appeles": calls, "resultats_outils": results}
+    return {"reponse": ans.text, "duree_s": duree, "outils_appeles": calls,
+            "sources": sources_json(ans), "citees": [x.ref for x in ans.cited()]}
+
+
+SHORT = {"text": "txt", "table": "tab", "image": "img"}
+
+
+def cited_media(r):
+    """Images et tableaux cités : ce que l'interface affiche sous la réponse."""
+    items = [f"{x['type']} p. {x['page']}" + (f" ({x['legende'][:50]})" if x["legende"] else "")
+             for x in r["sources"] if x["ref"] in r["citees"] and x["type"] in ("image", "table")]
+    return ", ".join(items) or "aucun"
 
 
 def to_markdown(res):
@@ -68,14 +81,16 @@ def to_markdown(res):
                   f"Réponse attendue : {q['attendu']} (page(s) {q['pages_attendues'] or 'aucune'})", ""]
         if "rag" in q:
             r = q["rag"]
-            pages = [s["page"] for s in r["sources"]]
-            ok = "oui" if set(pages) & set(q["pages_attendues"]) else ("—" if not q["pages_attendues"] else "non")
-            lines += [f"**RAG** ({r['duree_s']} s) · pages récupérées {pages} · bonne page trouvée : {ok}", "",
+            pages = " ".join(f"{SHORT[s['type']]}{s['page']}" for s in r["sources"])
+            found = {s["page"] for s in r["sources"]}
+            ok = "oui" if found & set(q["pages_attendues"]) else ("—" if not q["pages_attendues"] else "non")
+            lines += [f"**RAG** ({r['duree_s']} s) · sources récupérées (txt/tab/img + page) "
+                      f"{pages} · bonne page trouvée : {ok} · images/tableaux cités : {cited_media(r)}", "",
                       "> " + r["reponse"].replace("\n", "\n> "), ""]
         if "agent" in q:
             a = q["agent"]
             outils = ", ".join(f"{c['outil']}({c['requete']!r})" for c in a["outils_appeles"]) or "aucun"
-            lines += [f"**Agent** ({a['duree_s']} s) · outils : {outils}", "",
+            lines += [f"**Agent** ({a['duree_s']} s) · outils : {outils} · images/tableaux cités : {cited_media(a)}", "",
                       "> " + a["reponse"].replace("\n", "\n> "), ""]
         if "erreur" in q:
             lines += [f"Erreur : `{q['erreur']}`", ""]

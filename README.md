@@ -2,6 +2,9 @@
 
 Assistant destiné aux techniciens de maintenance. Il exploite des manuels, procédures, schémas et photographies pour répondre à des questions techniques avec des références vérifiables, peut consulter l'historique des interventions et préparer un ticket de maintenance (la création effective nécessite une validation humaine).
 
+La branche `main` contient toute la partie 1 (points 1 à 6, interface, tests et note technique).
+Note technique : [docs/NOTE_TECHNIQUE.md](docs/NOTE_TECHNIQUE.md) · résultats réels : [docs/resultats_evaluation.md](docs/resultats_evaluation.md).
+
 ## Plan par étapes (une branche GitHub par étape)
 
 | Étape | Contenu | Branche |
@@ -13,6 +16,7 @@ Assistant destiné aux techniciens de maintenance. Il exploite des manuels, proc
 | 5 | Interface Streamlit | `etape-5-streamlit` |
 | 6 | Orchestration agentique (LangChain) | `etape-6-agent-langchain` |
 | 7 | Interface futuriste (thème industriel animé) | `etape-7-ui-futuriste` |
+| — | Tout réuni + tables séparées, réponse multimodale, tests, note technique | `main` |
 
 ## Étape 1 : document de test
 
@@ -34,7 +38,7 @@ python scripts/index_pdf.py          # extrait, vectorise (BGE) et stocke dans P
 ```
 
 - `maintidoc/extract.py` : texte (passages de ~512 tokens), tableaux (en Markdown) et images (PNG dans `data/images/`) deviennent des nœuds LlamaIndex avec leurs métadonnées (source, page, type, légende).
-- `maintidoc/index.py` : embeddings `BAAI/bge-small-en-v1.5` et stockage via `PGVectorStore`.
+- `maintidoc/index.py` : embeddings `BAAI/bge-small-en-v1.5` et stockage via `PGVectorStore`, avec une table par type de contenu comme sur le schéma de l'activité : `data_maintidoc_text` (texte), `data_maintidoc_tables` (tableaux). Réindexer le même PDF remplace ses anciens nœuds.
 
 ## Étape 3 : images (CLIP + descriptions)
 
@@ -43,7 +47,7 @@ ollama pull qwen2.5vl:3b             # modèle vision pour décrire les images
 python scripts/index_images.py       # après scripts/index_pdf.py
 ```
 
-- `maintidoc/images.py` : vecteurs CLIP (`clip-ViT-B-32`) dans la table `maintidoc_images` ; descriptions générées par le modèle vision d'Ollama, indexées avec BGE dans la table principale (type `image_description`).
+- `maintidoc/images.py` : vecteurs CLIP (`clip-ViT-B-32`) dans la table `data_maintidoc_images`. Chaque image reçoit une description : étiquettes choisies par CLIP en zéro-shot (schéma, tableau, photo de panneau...) + phrases écrites par le modèle vision d'Ollama. Cette description est vectorisée avec BGE dans `data_maintidoc_image_desc`.
 - `search_images("texte")` retrouve une image à partir d'une requête texte.
 
 ## Étape 4 : question-réponse (RAG)
@@ -53,7 +57,7 @@ ollama pull qwen2.5:3b
 python scripts/ask.py "How many attention heads does the base Transformer use?"
 ```
 
-`maintidoc/rag.py` : `RagPipeline` récupère les 5 passages les plus proches dans PGVector, puis demande à Qwen de répondre uniquement à partir de ce contexte, en citant `[1]`, `[2]`… (page et type de chaque source). Le modèle se change avec la variable `LLM_MODEL`.
+`maintidoc/rag.py` : `RagPipeline` cherche séparément les passages texte (4), les tableaux (2) et les images (2 par description + 1 par CLIP), construit un contexte en trois rubriques numérotées, puis demande à Qwen de répondre uniquement à partir de ce contexte en citant `[1]`, `[2]`… La réponse garde ses sources : l'interface affiche les images et tableaux cités avec leur page. Le modèle se change avec la variable `LLM_MODEL`.
 
 ## Étape 5 : interface Streamlit
 
@@ -69,10 +73,25 @@ Barre latérale : chargement du PDF et indexation (`maintidoc/ingest.py`). Page 
 python scripts/ask_agent.py "Which figure shows the Transformer architecture?"
 ```
 
-`maintidoc/agent.py` : `create_agent` (LangChain) avec deux outils, `search_documents` (texte et tableaux, via le RAG) et `search_images` (CLIP). Le modèle (Qwen via `ChatOllama`) décide quel outil appeler, éventuellement plusieurs fois ; `InMemorySaver` garde le contexte de la conversation par `thread_id`. Dans `streamlit run app.py`, le bouton « Mode agent » active cet agent.
+`maintidoc/agent.py` : `create_agent` (LangChain) avec trois outils, `search_documents` (texte), `search_tables` (tableaux) et `search_images` (descriptions + CLIP). Le modèle (Qwen via `ChatOllama`) décide quel outil appeler, éventuellement plusieurs fois ; `InMemorySaver` garde le contexte de la conversation par `thread_id`. Dans `streamlit run app.py`, le bouton « Mode agent » active cet agent.
 
 ## Étape 7 : interface futuriste
 
 `streamlit run app.py` : thème industriel animé (engrenages en rotation, circuits parcourus par des impulsions, radar, étincelles, bande de sécurité), historique de conversation, questions d'exemple, sources dépliables avec badge (texte, tableau, image) et photo jointe à la question (décrite par le modèle vision). Le code du thème est dans `maintidoc/ui/theme.py`.
 
 Pour utiliser une vraie photo en arrière-plan (atelier, machine, usine), déposez-la dans `assets/background.jpg` : elle est fondue sous les animations. Les animations se coupent si le système demande de réduire les mouvements.
+
+## Tests
+
+```bash
+pytest -m "not integration"   # tests unitaires : quelques secondes, sans Docker ni modèle
+pytest -m integration         # PGVector (docker compose) puis bout en bout avec BGE, CLIP et Ollama
+```
+
+Les tests d'intégration sont ignorés automatiquement si PostgreSQL ou Ollama ne répondent pas.
+
+## Évaluation
+
+```bash
+python scripts/evaluate.py    # 7 questions (RAG + agent) et une photo, résultats dans docs/
+```
