@@ -13,7 +13,6 @@ import argparse
 import importlib
 import json
 import platform
-import resource
 import statistics
 import sys
 import time
@@ -32,6 +31,25 @@ from maintidoc.api.workflow import DOCUMENTS, FakeWorkflow  # noqa: E402
 PNG = b"\x89PNG\r\n\x1a\n" + bytes(256)   # image synthétique (pas une vraie photo)
 DOC_GROUP = {d["document_id"]: d["group"] for d in DOCUMENTS}
 GROUPS = {"u-tech-pompes": {"pompes"}, "u-tech-moteurs": {"moteurs"}, "u-resp": {"pompes", "moteurs"}, "u-lecteur": {"pompes"}}
+
+
+def peak_memory_mb() -> float:
+    """Mémoire maximale du processus, sous Linux/macOS (resource) comme sous Windows (API système)."""
+    try:
+        import resource
+        return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+    except ImportError:
+        import ctypes
+        from ctypes import wintypes
+
+        class PMC(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("PageFaultCount", wintypes.DWORD)] + [
+                (n, ctypes.c_size_t) for n in ("PeakWorkingSetSize", "WorkingSetSize", "QuotaPeakPagedPoolUsage",
+                                               "QuotaPagedPoolUsage", "QuotaPeakNonPagedPoolUsage",
+                                               "QuotaNonPagedPoolUsage", "PagefileUsage", "PeakPagefileUsage")]
+        c = PMC(cb=ctypes.sizeof(PMC))
+        ctypes.windll.psapi.GetProcessMemoryInfo(ctypes.windll.kernel32.GetCurrentProcess(), ctypes.byref(c), c.cb)
+        return c.PeakWorkingSetSize / 1024 / 1024
 
 
 def headers(uid):
@@ -132,7 +150,7 @@ def main():
         lat[sc["category"]].append(ms)
         rows.append({"id": sc["id"], "category": sc["category"], "ok": ok, "detail": detail, "leak": leak, "ms": round(ms, 1)})
     total_s = time.perf_counter() - t_all
-    rss_mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024
+    rss_mb = peak_memory_mb()
 
     def pct(v, p):
         v = sorted(v)
