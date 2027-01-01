@@ -65,7 +65,9 @@ def main() -> int:
     for r in reviews.values():
         if r["decision"] not in ("valide", "corrige") or doc_of(r["positive_id"]) not in allowed:
             continue
-        r["negative_ids"] = [n for n in r["negative_ids"] if doc_of(n) in allowed and n in passages]
+        # pas de fuite : les négatifs viennent de documents du même jeu que la question
+        r["negative_ids"] = [n for n in r["negative_ids"] if doc_of(n) in allowed and n in passages
+                             and split_of(doc_of(n)) == r["split"]]
         if r["negative_ids"] and r["positive_id"] in passages:
             kept.append(r)
     files = {s: open(OUT / f"{s}.jsonl", "w", encoding="utf-8") for s in ("train", "test")}
