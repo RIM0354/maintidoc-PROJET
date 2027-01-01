@@ -1,0 +1,8 @@
+# Prometheus (profil « observabilite ») : lit les compteurs de l'API toutes les 15 s sur le réseau Docker.
+global:
+  scrape_interval: 15s
+scrape_configs:
+  - job_name: maintidoc-api
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:8000"]

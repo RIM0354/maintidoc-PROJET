@@ -7,7 +7,7 @@ modifiées ni affichées. Les jetons des bots se collent ensuite à la main (DIS
 import secrets
 from pathlib import Path
 
-GENERATED = ("MAINTIDOC_JWT_SECRET", "MAINTIDOC_BOT_SECRET", "MAINTIDOC_SECRET")
+GENERATED = ("MAINTIDOC_JWT_SECRET", "MAINTIDOC_BOT_SECRET", "MAINTIDOC_SECRET", "GRAFANA_ADMIN_PASSWORD")
 root = Path(__file__).resolve().parents[1]
 env, example = root / ".env", (root / ".env.example").read_text(encoding="utf-8").splitlines()
 

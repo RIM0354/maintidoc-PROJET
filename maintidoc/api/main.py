@@ -16,11 +16,12 @@ import uuid
 
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel, Field
 
 from maintidoc.api import security
+from maintidoc.api.metrics import Metrics
 from maintidoc.api.identity import PERMISSIONS, Directory, make_jwt, read_jwt, require_secret
 from maintidoc.api.workflow import User, Workflow, load_workflow
 
@@ -62,12 +63,15 @@ def create_app(workflow: Workflow | None = None, directory: Directory | None = N
     app = FastAPI(title="MaintiDoc API", version="4.0.0",
                   description="Assistant documentaire de maintenance. Ne pilote aucun équipement.")
     app.state.workflow, app.state.directory = workflow, directory
+    metrics = app.state.metrics = Metrics()
 
     @app.middleware("http")
     async def audit(request: Request, call_next):
         """Journalisation minimale : qui, quelle route, quel code, combien de temps. Jamais le contenu."""
         rid, start = uuid.uuid4().hex[:8], time.perf_counter()
         response = await call_next(request)
+        route = getattr(request.scope.get("route"), "path", "autre")   # modèle de route : pas d'identifiant
+        metrics.observe_request(route, request.method, response.status_code, time.perf_counter() - start)
         log.info("rid=%s user=%s %s %s -> %s %.0fms", rid, getattr(request.state, "user_id", "-"),
                  request.method, request.url.path, response.status_code, (time.perf_counter() - start) * 1000)
         response.headers["X-Request-Id"] = rid
@@ -128,6 +132,7 @@ def create_app(workflow: Workflow | None = None, directory: Directory | None = N
         ids = {(r["document_id"], r["page"], r["element_id"]) for r in retrieved} if retrieved is not None else None
         out = security.guard_output(result, ids)
         out.pop("retrieved", None)
+        metrics.observe_answer(out)
         if out.get("ticket_draft") and out.get("status") != "answered":
             # constaté à l'essai réel : brouillon prêt mais réponse « pas d'information » -> on dit pourquoi
             out.setdefault("uncertainties", []).append(
@@ -139,6 +144,11 @@ def create_app(workflow: Workflow | None = None, directory: Directory | None = N
     @app.get("/health")
     async def health():
         return {"status": "ok"}
+
+    @app.get("/metrics", include_in_schema=False)
+    async def prometheus_metrics():
+        # compteurs et durées seulement, aucun contenu ; l'API n'écoute que sur 127.0.0.1 / réseau Docker
+        return Response(metrics.render(), media_type=metrics.content_type)
 
     @app.post("/auth/token")
     async def login(form: OAuth2PasswordRequestForm = Depends()):
@@ -212,7 +222,9 @@ def create_app(workflow: Workflow | None = None, directory: Directory | None = N
 
     @app.post("/tickets/drafts/{draft_id}/approve")
     async def approve(draft_id: str, body: ApproveIn, user: User = Depends(require("approve"))):
-        return await call("approve", user, draft_id, body.content_hash)
+        ticket = await call("approve", user, draft_id, body.content_hash)
+        metrics.tickets.inc()
+        return ticket
 
     @app.post("/tickets/drafts/{draft_id}/cancel")
     async def cancel(draft_id: str, user: User = Depends(require("cancel"))):
