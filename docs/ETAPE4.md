@@ -156,7 +156,7 @@ python scripts\index_passages.py ..\maintidoc-projet\data\passages.jsonl USARMY-
 ```
 Le script lit `passages.jsonl` sans le modifier, refuse le préfixe par défaut (pour ne pas toucher aux tables de la
 partie 1) et donne à chaque passage ses groupes d'après `equipment_type` (pompe → pompes, moteur → moteurs).
-Vérifié dans Docker (conteneur cloud) : serveur MCP et API dans deux conteneurs, question sourcée, accès « moteurs » refusé (403), brouillon puis approbation → ticket `TCK-0003` créé par le serveur MCP.
+Vérifié dans Docker (machine Linux de test) : serveur MCP et API dans deux conteneurs, question sourcée, accès « moteurs » refusé (403), brouillon puis approbation → ticket `TCK-0003` créé par le serveur MCP.
 
 ### Associer son compte Discord (ou Telegram)
 
@@ -178,7 +178,7 @@ Le plus simple (administration locale) : taper `/start` dans le bot, qui affiche
 | `tests/test_discord_bot.py` | commandes Discord contre l'API réelle en mémoire, comptes Discord et Telegram séparés, association par code, échappement Markdown et mentions, jeton Discord masqué, commandes slash déclarées sans intention privilégiée |
 | `tests/test_bot.py` | commandes Telegram contre l'API réelle en mémoire, échappement HTML, refus relayés, jeton masqué dans les logs |
 
-Résultat au 1er janv. 2027 (conteneur Linux, Python 3.13, `-m "not integration"`) : **125 tests passés** (partie 1, étape 3 et étape 4), dont l'API branchée sur le vrai graphe. Tests d'intégration avec une vraie base PGVector (conteneur cloud) : 3 passés (dont le filtre par groupe dans PGVector), 4 sautés (modèles absents). Sur le PC de rim avec les vrais modèles : **6/6**.
+Résultat au 1er janv. 2027 (machine Linux de test, Python 3.13, `-m "not integration"`) : **125 tests passés** (partie 1, étape 3 et étape 4), dont l'API branchée sur le vrai graphe. Tests d'intégration avec une vraie base PGVector (machine Linux de test) : 3 passés (dont le filtre par groupe dans PGVector), 4 sautés (modèles absents). Sur le PC de rim avec les vrais modèles : **6/6**.
 
 ### Évaluation (L4.5), chiffres mesurés
 
@@ -247,7 +247,7 @@ API, graphe, RAG réel (Qwen2.5 3B), MCP en mémoire et bot Discord relancés da
 - Dans Discord : `/analyze` avec une vraie photo, et le bot branché sur le vrai RAG (mode `build_etape3_reel`).
 - Le bot Telegram n'a jamais tourné sur les vrais serveurs Telegram (rim n'utilise pas Telegram) : option non testée en réel.
 - Les 150 scénarios avec les vrais modèles (seules 5 questions réelles + 9 mesures de citations ont tourné), le VLM sur une photo envoyée par l'API, et le reranker de l'étape 2 derrière l'API. Les 150 scénarios sont prêts à être rejoués avec `--workflow maintidoc.workflow:build_workflow` ; sur le processeur du PC (≈4 min par question à la partie 1), compter plusieurs heures.
-- `docker compose up` complet sur Windows : vérifié dans le conteneur cloud (images et serveur MCP + API), pas sur le PC.
+- `docker compose up` complet sur Windows : vérifié sur la machine Linux de test (images et serveur MCP + API), pas sur le PC.
 
 ## 6. Explication simple pour l'oral
 
