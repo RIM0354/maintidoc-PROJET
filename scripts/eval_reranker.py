@@ -53,7 +53,7 @@ def main() -> int:
     ap.add_argument("--adapte", help="dossier du reranker fine-tuné")
     ap.add_argument("--origine", default="BAAI/bge-reranker-v2-m3")
     ap.add_argument("--sans-dense", action="store_true")
-    ap.add_argument("--sortie", default=str(ROOT / "docs" / "resultats_reranker"))
+    ap.add_argument("--sortie", default=str(ROOT / "docs" / "resultats_reranker_recherche"))
     args = ap.parse_args()
 
     passages = [json.loads(line) for line in open(PASSAGES, encoding="utf-8")]
@@ -61,6 +61,10 @@ def main() -> int:
     texts = [p["text"] for p in passages]
     tests = [json.loads(line) for line in open(TEST, encoding="utf-8")]
     qrels = {t["query"]: {t["positive_id"]} for t in tests}
+    manquants = [t["positive_id"] for t in tests if t["positive_id"] not in set(ids)]
+    if manquants:  # protocole : on ne mesure pas si une bonne réponse a disparu du corpus reconstruit
+        print("Bonnes réponses absentes de", PASSAGES, ":", manquants)
+        return 1
     bm25 = BM25(texts)
     runs = {"bm25": {}}
     timings = {}
@@ -96,6 +100,8 @@ def main() -> int:
         timings[name] = time.perf_counter() - t
 
     results = {name: evaluate(run, qrels) for name, run in runs.items()}
+    rangs = {q: {name: (run[q].index(next(iter(qrels[q]))) + 1 if next(iter(qrels[q])) in run[q] else None)
+                 for name, run in runs.items()} for q in qrels}
     p_value = None
     if "rrf+adapte" in runs and "rrf+origine" in runs:
         a = [ndcg_at(runs["rrf+adapte"][q], qrels[q]) for q in qrels]
@@ -107,7 +113,7 @@ def main() -> int:
             "reranker_origine": args.origine, "reranker_adapte": args.adapte, "passages": len(passages),
             "p_value_ndcg5_adapte_vs_origine": p_value, "durees_s": {k: round(v, 1) for k, v in timings.items()}}
     out = Path(args.sortie)
-    out.with_suffix(".json").write_text(json.dumps({"meta": meta, "resultats": results}, indent=2, ensure_ascii=False),
+    out.with_suffix(".json").write_text(json.dumps({"meta": meta, "resultats": results, "rang_bonne_reponse_par_question": rangs}, indent=2, ensure_ascii=False),
                                         encoding="utf-8")
     lines = [f"# Reranker : résultats mesurés ({meta['date']})", "",
              f"{meta['questions_test']} questions de test vérifiées, {meta['passages']} passages, "
@@ -119,6 +125,10 @@ def main() -> int:
     if p_value is not None:
         lines += ["", f"Test de randomisation apparié sur nDCG@5 (adapté vs origine) : p = {p_value:.4f} "
                       "(en dessous de 0,05, l'écart a peu de chances d'être dû au hasard)."]
+    lines += ["", "Rang de la bonne réponse, question par question (vide = absente des 50 premiers) :", "",
+              "| Question | " + " | ".join(runs) + " |", "|---|" + "---|" * len(runs)]
+    for q, r in rangs.items():
+        lines.append(f"| {q[:70]} | " + " | ".join("" if r[n] is None else str(r[n]) for n in runs) + " |")
     out.with_suffix(".md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     print("\n".join(lines))
     return 0

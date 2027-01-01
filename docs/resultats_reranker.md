@@ -67,3 +67,21 @@ Question par question (test) :
 - Pour un test qui départage vraiment : plus de questions, et des candidats plus durs (les 10
   à 20 premiers passages trouvés par BM25 + BGE-M3 sur tout le corpus, au lieu de 1 à 3 négatifs).
   C'est ce que fait `scripts/eval_reranker.py` une fois les passages reconstruits.
+
+## Évaluation réaliste : protocole fixé AVANT de voir les scores (1er janvier, 21:15)
+
+Le test ci-dessus est trop facile. On refait la mesure comme dans l'application :
+
+1. Mêmes 7 questions de test (`data/triplets/test.jsonl`, SHA-256 `dfae1b01…`).
+2. Corpus : le `data/corpus/passages.jsonl` final des 30 documents (après la fin de la reconstruction).
+   Si une bonne réponse n'existe plus dans ce fichier, le script s'arrête sans mesurer.
+3. Recherche sans reranker : BM25 sur tout le corpus, 50 premiers passages.
+   BGE-M3 (recherche dense) n'est pas utilisé ici : l'encodage de tout le corpus sur le processeur
+   du PC prendrait plusieurs heures. C'est une limite, notée.
+4. Les 20 premiers sont reclassés par le reranker d'origine, puis par le reranker adapté.
+5. Métriques : Recall@5, MRR@10, nDCG@5, rang de la bonne réponse question par question,
+   et test de randomisation apparié (adapté vs origine) sur nDCG@5.
+6. Commande : `python scripts/eval_reranker.py --sans-dense --adapte models/reranker-maintidoc-v1`.
+   Sortie : `docs/resultats_reranker_recherche.md` et `.json`, publiés tels quels, même sans gain.
+
+Avec 7 questions, tout écart reste indicatif, question par question.
