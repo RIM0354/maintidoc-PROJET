@@ -4,3 +4,4 @@ __pycache__/
 data/images/
 data/corpus/
 corpus/candidats_domaine_public.csv
+data/triplets/
