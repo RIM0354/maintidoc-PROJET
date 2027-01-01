@@ -3,6 +3,7 @@
 Assistant destiné aux techniciens de maintenance. Il exploite des manuels, procédures, schémas et photographies pour répondre à des questions techniques avec des références vérifiables, peut consulter l'historique des interventions et préparer un ticket de maintenance (la création effective nécessite une validation humaine).
 
 La branche `main` contient toute la partie 1 (points 1 à 6, interface, tests et note technique).
+La branche `partie4-api-discord` ajoute l'étape 4 : API FastAPI avec identités et rôles, bot Discord, étape 3 fusionnée, Docker Compose, tests de sécurité et 150 scénarios ([docs/ETAPE4.md](docs/ETAPE4.md), [docs/FICHE_LIMITES.md](docs/FICHE_LIMITES.md)).
 Note technique : [docs/NOTE_TECHNIQUE.md](docs/NOTE_TECHNIQUE.md) · résultats réels : [docs/resultats_evaluation.md](docs/resultats_evaluation.md).
 
 ## Plan par étapes (une branche GitHub par étape)
@@ -17,6 +18,7 @@ Note technique : [docs/NOTE_TECHNIQUE.md](docs/NOTE_TECHNIQUE.md) · résultats 
 | 6 | Orchestration agentique (LangChain) | `etape-6-agent-langchain` |
 | 7 | Interface futuriste (thème industriel animé) | `etape-7-ui-futuriste` |
 | — | Tout réuni + tables séparées, réponse multimodale, tests, note technique | `main` |
+| Étape 3 du projet | Orchestration LangGraph, serveur et client MCP, tickets avec approbation humaine | `etape3-orchestration-mcp` |
 
 ## Étape 1 : document de test
 
@@ -95,3 +97,13 @@ Les tests d'intégration sont ignorés automatiquement si PostgreSQL ou Ollama n
 ```bash
 python scripts/evaluate.py    # 7 questions (RAG + agent) et une photo, résultats dans docs/
 ```
+
+
+## Étape 3 du projet : orchestration agentique et MCP
+
+```bash
+python scripts/demo_etape3.py        # démo de bout en bout, en mémoire, sans modèle
+python scripts/mcp_server.py         # serveur MCP de maintenance (simulé, données fictives)
+```
+
+Graphe LangGraph : vérification d'accès → RAG → historique et tickets ouverts via MCP → brouillon de ticket → **arrêt pour approbation humaine** → création via MCP `create_ticket(..., approval_token)`. L'approbation est liée à l'utilisateur et au contenu exact, la création est idempotente, et tous les contrôles sont refaits côté serveur. Détails, schéma, tests et limites : [docs/ETAPE3.md](docs/ETAPE3.md).

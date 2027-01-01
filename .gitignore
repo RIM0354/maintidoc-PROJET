@@ -7,3 +7,9 @@ corpus/candidats_domaine_public.csv
 data/triplets/
 corpus/candidats_metadata.csv
 data/colab/
+data/discord_links.json
+.env.*
+!.env.example
+data/mcp/
+mlruns/
+mlflow.db

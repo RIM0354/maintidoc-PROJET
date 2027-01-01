@@ -13,22 +13,25 @@ from dataclasses import dataclass, field
 from llama_index.core.base.embeddings.base import BaseEmbedding
 from llama_index.core.llms import LLM
 
+from maintidoc.budget import charge
 from maintidoc.index import get_embed_model, load_index
+from maintidoc.prompts import load_prompt
 
 LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:3b")
 TOP_K = {"text": 4, "table": 2, "image": 2}  # nombre de résultats récupérés par type
 
-PROMPT = """Tu es MaintiDoc, un assistant pour techniciens de maintenance.
-Réponds à la question en utilisant UNIQUEMENT le contexte ci-dessous.
-Cite chaque information avec sa référence, par exemple [1] ou [2].
-Si un tableau ou une image du contexte répond à la question, cite-le aussi.
-Si le contexte ne contient pas la réponse, dis-le clairement au lieu d'inventer.
+# Prompts versionnés : prompts/answer_v1.yaml (cahier des charges V2, §7)
+ANSWER_PROMPT = load_prompt("answer_v1")
+PROMPT = ANSWER_PROMPT["rag"].rstrip("\n")
 
-Contexte :
-{context}
-
-Question : {question}
-Réponse :"""
+# Si la réponse n'a aucune marque [n], on redemande une fois ; si elle manque encore, on refuse clairement
+# (jamais de citation ajoutée au hasard). Une abstention (« le contexte ne contient pas... ») n'a pas besoin de citation.
+CITE_REMINDER = ANSWER_PROMPT["cite_reminder"].rstrip("\n")
+REFUSAL = ("Réponse refusée : le modèle n'a cité aucune source vérifiable, même après un second essai. "
+           "Reformulez la question ou consultez directement le document.")
+NO_ANSWER_RE = re.compile(r"ne contient pas|ne (trouve|dispose) pas|pas d'information|aucune information|"
+                          r"je ne sais pas|n'est pas (mentionn|indiqu|précis)|does not contain|not (mentioned|provided)|"
+                          r"no information|cannot find", re.IGNORECASE)
 
 SECTION_TITLES = {"text": "Passages texte", "table": "Tableaux", "image": "Images (description CLIP + modèle vision)"}
 
@@ -42,17 +45,37 @@ class Source:
     score: float | None
     image_path: str | None = None
     caption: str = ""
+    document_id: str | None = None   # manuels de l'étape 2 : identifiant du document et de l'élément cités
+    element_id: str | None = None
 
 
 @dataclass
 class Answer:
     text: str
     sources: list[Source] = field(default_factory=list)
+    attempts: int = 1          # nombre de générations (2 si une relance a été nécessaire)
+    refused: bool = False      # True : aucune citation après relance, réponse remplacée par un refus
+
+    def is_abstention(self) -> bool:
+        return bool(NO_ANSWER_RE.search(self.text))
 
     def cited(self) -> list[Source]:
         """Sources citées dans la réponse ([n]) : ce sont elles qu'on montre en premier."""
         refs = {int(n) for n in re.findall(r"\[(\d+)\]", self.text)}
         return [s for s in self.sources if s.ref in refs]
+
+
+def enforce_citations(answer: Answer, regenerate) -> Answer:
+    """Garantit qu'une réponse affirmative cite au moins une source récupérée.
+
+    `regenerate(previous_text) -> str` produit un second essai. Sans marque valide après ce second essai,
+    la réponse est remplacée par REFUSAL (refused=True)."""
+    if answer.cited() or answer.is_abstention():
+        return answer
+    second = Answer(regenerate(answer.text).strip(), answer.sources, attempts=2)
+    if second.cited() or second.is_abstention():
+        return second
+    return Answer(REFUSAL, answer.sources, attempts=2, refused=True)
 
 
 def build_context(sources: list[Source]) -> str:
@@ -65,6 +88,26 @@ def build_context(sources: list[Source]) -> str:
     return "\n\n".join(blocks)
 
 
+def group_filter(groups) -> "MetadataFilters | None":
+    """Filtre PGVector : seuls les passages dont un groupe d'accès (métadonnée « groups ») est celui de
+    l'utilisateur sont récupérés (cahier des charges V2 §4 et §9 : filtrage AVANT la recherche).
+    Un passage sans « groups » n'est alors jamais renvoyé."""
+    import re as _re
+
+    from llama_index.core.vector_stores.types import FilterOperator, MetadataFilter, MetadataFilters
+
+    groups = [g for g in (groups or []) if _re.fullmatch(r"[a-z0-9_-]{1,32}", g)]   # valeurs insérées en SQL
+    if not groups:
+        groups = ["__aucun__"]
+    return MetadataFilters(filters=[MetadataFilter(key="groups", value=groups, operator=FilterOperator.ANY)])
+
+
+def user_groups(user) -> list[str] | None:
+    if user is None:
+        return None
+    return list(user.get("groups") or []) if isinstance(user, dict) else list(getattr(user, "groups", []) or [])
+
+
 class RagPipeline:
     def __init__(self, llm: LLM | None = None, embed_model: BaseEmbedding | None = None, use_clip: bool = True):
         from llama_index.llms.ollama import Ollama
@@ -72,19 +115,25 @@ class RagPipeline:
         self.use_clip = use_clip
         self.embed_model = embed_model or get_embed_model()
         self.llm = llm or Ollama(model=LLM_MODEL, request_timeout=300, temperature=0.1)
-        self.retrievers = {
-            "text": load_index("text", self.embed_model).as_retriever(similarity_top_k=TOP_K["text"]),
-            "table": load_index("table", self.embed_model).as_retriever(similarity_top_k=TOP_K["table"]),
-            "image": load_index("image_description", self.embed_model).as_retriever(similarity_top_k=TOP_K["image"]),
-        }
+        self.indexes = {"text": load_index("text", self.embed_model), "table": load_index("table", self.embed_model),
+                        "image": load_index("image_description", self.embed_model)}
+        self.retrievers = {k: idx.as_retriever(similarity_top_k=TOP_K[k]) for k, idx in self.indexes.items()}
 
-    def retrieve_kind(self, kind: str, question: str, start: int = 1) -> list[Source]:
-        """Récupère les nœuds d'un seul type ("text", "table" ou "image"), numérotés à partir de start."""
+    def _retriever(self, kind: str, groups):
+        if groups is None:
+            return self.retrievers[kind]
+        return self.indexes[kind].as_retriever(similarity_top_k=TOP_K[kind], filters=group_filter(groups))
+
+    def retrieve_kind(self, kind: str, question: str, start: int = 1, groups=None) -> list[Source]:
+        """Récupère les nœuds d'un seul type ("text", "table" ou "image"), numérotés à partir de start.
+        groups : groupes d'accès de l'utilisateur (None = pas de filtre, ex. interface Streamlit locale)."""
         sources = []
-        for i, r in enumerate(self.retrievers[kind].retrieve(question), start=start):
+        for i, r in enumerate(self._retriever(kind, groups).retrieve(question), start=start):
             m = r.node.metadata
-            sources.append(Source(i, kind, m["page"], r.node.text, r.score, m.get("image_path"), m.get("caption", "")))
-        if kind == "image" and self.use_clip:
+            sources.append(Source(i, kind, m["page"], r.node.text, r.score, m.get("image_path"), m.get("caption", ""),
+                                  m.get("document_id"), m.get("element_id")))
+        # la table CLIP n'a pas de groupes d'accès : pas de recherche CLIP quand on filtre par groupe
+        if kind == "image" and self.use_clip and groups is None:
             sources += self._clip_images(question, {s.image_path for s in sources}, start + len(sources))
         return sources
 
@@ -96,14 +145,20 @@ class RagPipeline:
         return [Source(start + i, "image", m["page"], m.get("description") or m.get("caption", ""), score,
                        m["image_path"], m.get("caption", "")) for i, (score, m) in enumerate(hits)]
 
-    def retrieve(self, question: str) -> list[Source]:
+    def retrieve(self, question: str, groups=None) -> list[Source]:
         """Récupération contextuelle : texte, puis tableaux, puis images, numérotés à la suite."""
         sources: list[Source] = []
         for kind in ("text", "table", "image"):
-            sources += self.retrieve_kind(kind, question, start=len(sources) + 1)
+            sources += self.retrieve_kind(kind, question, start=len(sources) + 1, groups=groups)
         return sources
 
-    def answer(self, question: str) -> Answer:
-        sources = self.retrieve(question)
-        reply = self.llm.complete(PROMPT.format(context=build_context(sources), question=question))
-        return Answer(reply.text.strip(), sources)
+    def answer(self, question: str, user=None) -> Answer:
+        sources = self.retrieve(question, groups=user_groups(user))
+        prompt = PROMPT.format(context=build_context(sources), question=question)
+        charge("réponse")
+        first = Answer(self.llm.complete(prompt).text.strip(), sources)
+
+        def regenerate(prev: str) -> str:
+            charge("relance citations")
+            return self.llm.complete(prompt + CITE_REMINDER.format(previous=prev)).text
+        return enforce_citations(first, regenerate)

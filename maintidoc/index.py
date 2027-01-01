@@ -19,9 +19,12 @@ DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://maintidoc:maintidoc@local
 EMBED_MODEL = "BAAI/bge-small-en-v1.5"  # open source, 384 dimensions, tourne sur CPU
 EMBED_DIM = 384
 
-TEXT_TABLE = "maintidoc_text"
-TABLES_TABLE = "maintidoc_tables"
-IMAGE_DESC_TABLE = "maintidoc_image_desc"
+# Préfixe des tables : MAINTIDOC_TABLE_PREFIX=etape4test range tout dans des tables de test séparées,
+# sans toucher aux données déjà indexées (défaut : maintidoc, tables habituelles).
+TABLE_PREFIX = os.getenv("MAINTIDOC_TABLE_PREFIX", "maintidoc")
+TEXT_TABLE = f"{TABLE_PREFIX}_text"
+TABLES_TABLE = f"{TABLE_PREFIX}_tables"
+IMAGE_DESC_TABLE = f"{TABLE_PREFIX}_image_desc"
 # type de nœud -> table PGVector où il est rangé (les images CLIP ont leur propre table, cf. images.py)
 TABLE_BY_TYPE = {"text": TEXT_TABLE, "table": TABLES_TABLE, "image_description": IMAGE_DESC_TABLE}
 

@@ -101,3 +101,39 @@ def test_recherche_clip_trouve_la_figure_d_architecture():
 def test_reponse_rag_contient_8_et_une_citation(pipeline):
     answer = pipeline.answer("How many attention heads does the base Transformer use?")
     assert "8" in answer.text and answer.cited()
+
+
+# ---------- Filtrage par groupe d'accès (étape 4) : vraie requête PGVector, embeddings factices ----------
+
+def test_filtre_par_groupe_dans_pgvector(monkeypatch):
+    """Un utilisateur « pompes » ne récupère jamais un passage « moteurs » : filtre appliqué DANS la requête SQL."""
+    import importlib.util
+    from pathlib import Path
+
+    from llama_index.core import StorageContext, VectorStoreIndex
+
+    from maintidoc.rag import group_filter
+
+    spec = importlib.util.spec_from_file_location("ip", Path(__file__).resolve().parents[1] / "scripts" / "index_passages.py")
+    ip = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(ip)
+    rows = [{"document_id": "DEMO-P", "version": "v", "page": 3, "element_id": "DEMO-P_p3_t1", "type": "text",
+             "equipment_type": "pompe", "text": "cavitation pompe aspiration"},
+            {"document_id": "DEMO-M", "version": "v", "page": 7, "element_id": "DEMO-M_p7_t1", "type": "text",
+             "equipment_type": "moteur", "text": "roulements moteur échauffement"},
+            {"document_id": "DEMO-PM", "version": "v", "page": 9, "element_id": "DEMO-PM_p9_t1", "type": "text",
+             "equipment_type": "pompe+moteur", "text": "maintenance générale"}]
+    store = idx.get_vector_store("test_groupes")
+    try:
+        fake = MockEmbedding(embed_dim=idx.EMBED_DIM)
+        index = VectorStoreIndex([ip.to_node(r) for r in rows], embed_model=fake,
+                                 storage_context=StorageContext.from_defaults(vector_store=store))
+        def docs(groups):
+            r = index.as_retriever(similarity_top_k=10, filters=group_filter(groups)).retrieve("x")
+            return {n.node.metadata["document_id"] for n in r}
+        assert docs(["pompes"]) == {"DEMO-P", "DEMO-PM"}
+        assert docs(["moteurs"]) == {"DEMO-M", "DEMO-PM"}
+        assert docs([]) == set()                                  # sans groupe : rien
+        assert docs(["pompes'; DROP TABLE x;--"]) == set()       # valeur rejetée, pas d'injection SQL
+    finally:
+        store.clear()

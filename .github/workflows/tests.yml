@@ -1,0 +1,32 @@
+# Tests automatiques à chaque envoi (cahier des charges V2, §11 : « tests en CI »).
+# Sans modèle ni base : les tests d'intégration (PGVector, Ollama) sont exclus et tournent sur le PC.
+name: tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      NLTK_DATA: /home/runner/nltk_data
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: Dépendances (torch version processeur, plus légère ; libgl1 pour l'OCR local)
+        run: |
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt -r requirements-api.txt
+          python -m nltk.downloader -d "$HOME/nltk_data" stopwords punkt_tab   # données de LlamaIndex
+      - name: Tests sans modèles
+        run: python -m pytest -q -m "not integration"
+      - name: 150 scénarios (doublure et vrai graphe de l'étape 3)
+        run: |
+          python eval/run_scenarios.py --out /tmp/evaluation_doublure
+          python eval/run_scenarios.py --workflow etape3-memoire --out /tmp/evaluation_graphe
