@@ -2,6 +2,7 @@
 
 Livrables de la feuille de route : L4.1 bot, L4.2 backend avec identités, L4.3 Docker Compose + guide,
 L4.4 tests et scénarios de sécurité, L4.5 rapport d'évaluation, L4.6 documentation.
+Schémas (architecture, flux du graphe, approbation, droits) et analyse des risques : [ARCHITECTURE.md](ARCHITECTURE.md).
 Fiche de limites : [FICHE_LIMITES.md](FICHE_LIMITES.md) · rapports mesurés : [doublure](evaluation_etape4.md),
 [vrai graphe de l'étape 3](evaluation_etape4_graphe_etape3.md). La branche contient aussi l'étape 3 (fusionnée), voir [ETAPE3.md](ETAPE3.md).
 
@@ -20,7 +21,7 @@ Fiche de limites : [FICHE_LIMITES.md](FICHE_LIMITES.md) · rapports mesurés : [
  Technicien ──Discord───▶ Bot Discord (discord.py, commandes slash)   [client principal]
  Technicien ──Telegram──▶ Bot Telegram (python-telegram-bot)        [option, non testé en réel]
                               │  secret partagé + identifiant Discord ou Telegram
- Navigateur / Streamlit ──JWT─┤
+ Client web (client_web.py) ──JWT─┤
                               ▼
                       API FastAPI  ── identité → rôle → groupes (config/users.yaml)
                       │  quotas, budget de temps (60 s, réglable), filtres d'entrée et de sortie, journal minimal
@@ -33,6 +34,9 @@ Fiche de limites : [FICHE_LIMITES.md](FICHE_LIMITES.md) · rapports mesurés : [
                │     (PGVector filtré par groupe + Qwen2.5 via Ollama) + serveur MCP
                └─ maintidoc.workflow:build_workflow : point d'entrée de l'étape 3 (même chaîne réelle)
                          └─ client MCP ──▶ serveur MCP (historique, tickets, create_ticket + jeton)
+ Dans le graphe : photo → OCR local + VLM qwen2.5vl → recherche filtrée par groupe → réponse citée
+                 → vérification que chaque citation soutient sa phrase → historique MCP → brouillon → approbation
+ À côté : /metrics → Prometheus → Grafana ; évaluations → MLflow ; tests automatiques → GitHub Actions
 ```
 
 | Fichier | Rôle |
@@ -43,12 +47,22 @@ Fiche de limites : [FICHE_LIMITES.md](FICHE_LIMITES.md) · rapports mesurés : [
 | `maintidoc/api/workflow.py` | interface avec l'étape 3 + doublure qui applique les mêmes règles |
 | `maintidoc/bot/discord_bot.py` | bot Discord : commandes slash, réponses éphémères, boutons Approuver / Annuler |
 | `maintidoc/bot/telegram_bot.py` | bot Telegram (option) ; contient aussi le client HTTP de l'API partagé par les deux bots |
-| `eval/` | 150 scénarios et leur exécution |
+| `maintidoc/vision.py` | analyse de la photo : OCR local (RapidOCR), VLM qwen2.5vl, demande de précision si illisible, texte OCR suspect écarté |
+| `maintidoc/evidence.py` | vérifie que chaque citation soutient sa phrase (règle des chiffres + modèle), sinon la retire |
+| `maintidoc/budget.py` | budget de 6 appels modèle par demande (réponse, relance, agent, VLM, vérification) |
+| `maintidoc/prompts.py`, `prompts/*.yaml` | 4 prompts versionnés : answer_v1, visual_analysis_v1, evidence_check_v1, ticket_draft_v1 |
+| `maintidoc/versions.py` | versions du modèle, du VLM, des prompts, de l'index et du reranker jointes à chaque réponse |
+| `maintidoc/api/metrics.py` | indicateurs Prometheus (requêtes, latence, statuts, citations, refus, tickets), sans contenu |
+| `client_web.py`, `maintidoc/ui/web_api.py` | client web Streamlit : connexion par mot de passe → JWT, puis tout par l'API |
+| `observabilite/` | configuration Prometheus et Grafana (tableau de bord « MaintiDoc – API ») |
+| `eval/` | 150 scénarios de démo, 150 scénarios sur le vrai corpus (`build_scenarios_reels.py`, `extraire_images.py`), exécution et indicateurs |
+| `.github/workflows/tests.yml` | tests automatiques à chaque envoi (sans modèles) |
 
 ### Routes de l'API
 
 | Route | Droit | Rôle |
 |---|---|---|
+| `GET /health`, `GET /metrics` | — | état ; indicateurs Prometheus (compteurs et durées, aucun contenu) |
 | `POST /auth/token` | — | connexion web (mot de passe → JWT 1 h) |
 | `POST /auth/link-code` | connecté | code à 8 chiffres, 10 min, usage unique, pour associer Discord ou Telegram |
 | `POST /bot/link`, `/bot/unlink` | bot seulement | associer / dissocier un compte Discord ou Telegram |
@@ -86,8 +100,10 @@ Sécurité propre à Discord : aucune intention privilégiée (le bot ne lit pas
 3. **Approbation humaine** : un brouillon ne crée rien. L'approbation porte l'empreinte SHA-256 du contenu affiché ; si le contenu change, elle est refusée. Seuls l'auteur ou un responsable approuvent ; un lecteur jamais. Le service signe un jeton d'approbation que le serveur MCP revérifie. Une double approbation ne crée pas de doublon (clé d'idempotence).
 4. **Injection de prompt** : documents, OCR et réponses d'outils sont des données. Aucune action ne peut partir d'une réponse : créer un ticket demande toujours une requête d'approbation séparée. En plus, la réponse est filtrée : liens externes retirés, réponse qui recopie une consigne suspecte remplacée par une abstention, citations non récupérées retirées.
 5. **Secrets** : jeton du bot, secrets JWT/bot/MCP dans `.env` (ignoré par Git), jamais dans le code, les prompts ni les logs. Le filtre `RedactSecrets` masque les jetons Discord et Telegram (httpx écrit l'URL Telegram qui contient le jeton) et les JWT.
-6. **Budgets** : 20 requêtes/min par utilisateur, 5 essais de connexion/min, 60 s par demande par défaut (réponse 504 au-delà ; réglable par `MAINTIDOC_TIMEOUT_S`, porté à 300 s sur le processeur du PC en mode réel), questions de 2 000 caractères max. Les budgets « 3 appels MCP / 6 appels modèle » sont tenus dans le graphe de l'étape 3.
+6. **Budgets** : 20 requêtes/min par utilisateur, 5 essais de connexion/min, 60 s par demande par défaut (réponse 504 au-delà ; réglable par `MAINTIDOC_TIMEOUT_S`, porté à 300 s sur le processeur du PC en mode réel), questions de 2 000 caractères max. Les budgets « 3 appels MCP / 6 appels modèle » sont tenus dans le graphe (`maintidoc/budget.py` compte chaque appel du modèle, boucle d'outils de l'agent comprise) : au-delà, abstention expliquée.
 7. **Journal minimal** : identifiant de requête, utilisateur, route, code, durée. Jamais la question, la photo ni la réponse. Erreur interne → « erreur interne », sans détail.
+9. **Citations** : une citation doit pointer vers un élément récupéré **et** soutenir la phrase : règle des chiffres (un nombre de la phrase doit se trouver dans le passage cité) puis vérification par le modèle (`evidence_check_v1`). Citation non soutenue = retirée ; plus aucune = abstention.
+10. **Photo** : contrôle de qualité, OCR local, VLM ; photo illisible = demande de précision ; texte lu sur la photo qui ressemble à une consigne = ignoré.
 8. **Réseau** : l'API écoute sur `127.0.0.1` seulement ; le bot se connecte en sortie à Discord (ou Telegram, en polling), aucun port n'est ouvert sur Internet.
 
 ## 3. Installation et lancement (PC Windows de rim)
@@ -137,7 +153,11 @@ docker compose up -d --build mcp api bot  # serveur MCP + API + bot Discord, ima
 docker compose --profile telegram up -d telegram   # option : bot Telegram
 $env:WITH_MODELS=1 ; docker compose up -d --build api bot   # avec les dépendances du vrai RAG
 docker compose logs -f bot
+docker compose --profile observabilite up -d prometheus grafana   # http://127.0.0.1:3000 (GRAFANA_ADMIN_PASSWORD dans .env)
 ```
+Client web (après l'API) : `streamlit run client_web.py` (variable `MAINTIDOC_API_URL` si l'API n'est pas sur le port 8000).
+Suivi des évaluations : `pip install -r requirements-eval.txt` puis `python eval/run_scenarios.py --mlflow` ; interface :
+`mlflow ui --backend-store-uri sqlite:///mlflow.db` (paquet complet `mlflow`).
 Dans `.env`, `MAINTIDOC_WORKFLOW=maintidoc.api.workflow:build_etape3_demo` branche le vrai graphe et le vrai serveur MCP
 (en mémoire si `MCP_URL` est vide, en HTTP sinon ; Docker Compose règle `MCP_URL=http://mcp:23000/mcp`).
 `maintidoc.api.workflow:build_etape3_reel` (ou `maintidoc.workflow:build_workflow`) branche en plus le vrai RAG de la partie 1 (Ollama + PGVector, lent sur processeur).
@@ -177,8 +197,12 @@ Le plus simple (administration locale) : taper `/start` dans le bot, qui affiche
 | `tests/test_api_integration.py` | parcours complet photo → réponse → clarification → historique → ticket approuvé ; workflow async de l'étape 3 ; erreur interne sans fuite |
 | `tests/test_discord_bot.py` | commandes Discord contre l'API réelle en mémoire, comptes Discord et Telegram séparés, association par code, échappement Markdown et mentions, jeton Discord masqué, commandes slash déclarées sans intention privilégiée |
 | `tests/test_bot.py` | commandes Telegram contre l'API réelle en mémoire, échappement HTML, refus relayés, jeton masqué dans les logs |
+| `tests/test_vision_citations_budget.py` | prompts YAML chargés par le code, budget de 6 appels modèle, citation au chiffre faux retirée, vérification par le modèle en un appel, photo illisible → précision sans recherche, OCR réel, OCR piégé écarté, versions dans la réponse |
+| `tests/test_client_web.py` | client web : sans connexion 401, mauvais mot de passe, parcours complet technicien, lecteur limité, déconnexion, la page ne parle qu'à l'API |
+| `tests/test_observabilite.py` | /metrics : requêtes, refus et tickets comptés, aucune question ni identifiant d'équipement dans les indicateurs |
+| `tests/test_scenarios_reels.py` | images tirées d'un PDF, scénarios réels avec la bonne page, Recall@5 / nDCG@5 / MRR@10, échantillon équilibré |
 
-Résultat au 1er janv. 2027 (machine Linux de test, Python 3.13, `-m "not integration"`) : **125 tests passés** (partie 1, étape 3 et étape 4), dont l'API branchée sur le vrai graphe. Tests d'intégration avec une vraie base PGVector (machine Linux de test) : 3 passés (dont le filtre par groupe dans PGVector), 4 sautés (modèles absents). Sur le PC de rim avec les vrais modèles : **6/6**.
+Résultat au 1er janv. 2027 (machine Linux de test, Python 3.13, `-m "not integration"`) : **156 tests passés** (partie 1, étape 3 et étape 4), dont l'API branchée sur le vrai graphe. Tests d'intégration avec une vraie base PGVector (machine Linux de test) : 3 passés (dont le filtre par groupe dans PGVector), 4 sautés (modèles absents). Sur le PC de rim avec les vrais modèles (avant l'ajout du VLM et de la vérification des citations) : **6/6**. Prometheus et Grafana vérifiés avec leurs vraies images Docker : indicateurs lus par Prometheus, tableau de bord chargé.
 
 ### Évaluation (L4.5), chiffres mesurés
 
@@ -242,12 +266,25 @@ API, graphe, RAG réel (Qwen2.5 3B), MCP en mémoire et bot Discord relancés da
   les sources réellement citées deviennent des citations, un refus n'en a aucune) ; une phrase de relance recopiée
   dans la réponse (consigne de relance durcie) ; réponses parfois longues qui recopient les passages (non corrigé).
 
-## 5. Ce qui n'a pas été testé
+### Évaluation sur le vrai corpus (à lancer sur le PC)
 
-- Dans Discord : `/analyze` avec une vraie photo, et le bot branché sur le vrai RAG (mode `build_etape3_reel`).
-- Le bot Telegram n'a jamais tourné sur les vrais serveurs Telegram (rim n'utilise pas Telegram) : option non testée en réel.
-- Les 150 scénarios avec les vrais modèles (seules 5 questions réelles + 9 mesures de citations ont tourné), le VLM sur une photo envoyée par l'API, et le reranker de l'étape 2 derrière l'API. Les 150 scénarios sont prêts à être rejoués avec `--workflow maintidoc.workflow:build_workflow` ; sur le processeur du PC (≈4 min par question à la partie 1), compter plusieurs heures.
-- `docker compose up` complet sur Windows : vérifié sur la machine Linux de test (images et serveur MCP + API), pas sur le PC.
+```powershell
+python eval\extraire_images.py --passages ..\maintidoc-projet\data\corpus\passages.jsonl --pdf-dir ..\maintidoc-projet\data\corpus --documents USARMY-TM-5-813-9 USARMY-TM-5-692-2 --nombre 20
+python eval\build_scenarios_reels.py --passages ..\maintidoc-projet\data\corpus\passages.jsonl --candidats ..\maintidoc-projet\data\triplets\candidats.jsonl --relectures-ia ..\maintidoc-projet\finetune\relectures_ia.jsonl --documents USARMY-TM-5-813-9 USARMY-TM-5-692-2
+python eval\run_scenarios.py --workflow maintidoc.api.workflow:build_etape3_reel --scenarios eval\scenarios_reels.yaml --echantillon 30 --out docs\evaluation_etape4_reel --mlflow
+```
+Les questions texte viennent des questions candidates de l'étape 2 (écrites automatiquement depuis un passage, qui est la
+bonne réponse ; relecture automatique seulement). Les images sont de vraies pages des manuels rendues en « photo », des
+versions rendues illisibles exprès et des plaques piégées pour l'OCR.
+
+## 5. Ce qui n'a pas encore été mesuré (au 1er janv. 2027, 21:40 UTC)
+
+- Le nouveau code (VLM + OCR, vérification des citations, budget de 6 appels modèle) avec les vrais modèles sur le PC :
+  testé avec des doublures et le vrai OCR ; l'évaluation réelle (échantillon équilibré puis les 150) est prête à lancer.
+- Dans Discord : `/analyze` avec une vraie photo, et le bot branché sur le vrai RAG (`build_etape3_reel`).
+- Le bot Telegram n'a jamais tourné sur les vrais serveurs Telegram (rim n'utilise pas Telegram).
+- `docker compose up` complet sur Windows : vérifié sur la machine Linux de test, pas sur le PC.
+- La CI GitHub Actions : écrite et vérifiée en local, elle tournera au premier envoi sur GitHub.
 
 ## 6. Explication simple pour l'oral
 
@@ -260,3 +297,8 @@ API, graphe, RAG réel (Qwen2.5 3B), MCP en mémoire et bot Discord relancés da
 - **Docker Compose** : une commande lance la base, l'API et le bot, en local, sans rien exposer sur Internet.
 - **Évaluation** : 150 scénarios répartis comme le cahier des charges. Ils ont trouvé une vraie faille (le RAG ne filtrait pas par groupe : 2 fuites), corrigée ensuite (0 fuite, 0 ticket sans approbation). La qualité des réponses se mesure avec les vrais modèles.
 - **Lien avec l'étape 3** : l'API ne connaît qu'une interface (`ask`, `history`, `open_tickets`, `draft_ticket`, `approve`, `cancel`). On peut brancher la doublure, le vrai graphe ou tout le système réel en changeant une ligne de `.env`.
+- **Photo** : le VLM (qwen2.5vl, poids ouverts) décrit ce qui est visible et l'OCR local lit les plaques ; ces observations servent à chercher dans les manuels mais restent marquées « non sourcées ». Photo floue ou sombre → le système demande une meilleure photo au lieu de deviner.
+- **Citations qui soutiennent la phrase** : on vérifie qu'un chiffre cité est bien dans la page citée, puis le modèle vérifie le sens. Une citation qui ne soutient pas sa phrase est retirée.
+- **Budgets** : au plus 6 appels au modèle, 3 appels MCP et 60 s par demande : le système ne peut pas tourner en boucle ni coûter sans limite.
+- **Observabilité** : Prometheus relève des compteurs (requêtes, durées, refus, tickets) sans jamais stocker une question ; Grafana les affiche. MLflow garde chaque évaluation avec les versions exactes (modèle, prompts, index).
+
