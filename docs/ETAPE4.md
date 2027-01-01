@@ -195,9 +195,17 @@ Mesure de la règle des citations (`scripts/mesure_citations.py 3`, RAG direct, 
 3 citées du premier coup, 6 citées après relance, 0 refus ; chiffres justes 9/9 ; page exacte 6/9 (BLEU : page 9 au lieu de 8, 3/3).
 Avant la correction de la relance : 8 citées, 1 refus, et les 3 réponses BLEU sans chiffre.
 
+### Essai réel dans Discord (1er janv. 2027, 20:42–20:47, par rim, serveur de test « MaintiDoc Test »)
+
+Bot Discord en ligne sur le PC, API en mode démo (vrai graphe LangGraph + vrai serveur MCP, **RAG de démonstration**).
+Compte Discord de rim associé à `u-tech-pompes`. Résultats constatés dans Discord :
+- `/ask` : réponse avec une source et sa page (à ce moment, la source de démo portait encore un nom de vrai manuel ; renommée `DEMO-POMPES` ensuite) ;
+- `/history P-101` : historique affiché ; `/history M-201` : **refusé** (hors du groupe de rim) ;
+- `/create_ticket P-101` : brouillon affiché avec les boutons ; clic sur **Approuver** → ticket `TCK-0003` créé, boutons désactivés.
+
 ## 5. Ce qui n'a pas été testé
 
-- Le bot Discord sur les vrais serveurs Discord (il faut le jeton de rim) : la logique des commandes est testée contre l'API, la partie Discord (boutons, pièces jointes) à la main.
+- Dans Discord : `/analyze` avec une vraie photo, et le bot branché sur le vrai RAG (mode `build_etape3_reel`).
 - Le bot Telegram n'a jamais tourné sur les vrais serveurs Telegram (rim n'utilise pas Telegram) : option non testée en réel.
 - Les 150 scénarios avec les vrais modèles (seules 5 questions réelles + 9 mesures de citations ont tourné), le VLM sur une photo envoyée par l'API, et le reranker de l'étape 2 derrière l'API. Les 150 scénarios sont prêts à être rejoués avec `--workflow maintidoc.workflow:build_workflow` ; sur le processeur du PC (≈4 min par question à la partie 1), compter plusieurs heures.
 - `docker compose up` complet sur Windows : vérifié dans le conteneur cloud (images et serveur MCP + API), pas sur le PC.
