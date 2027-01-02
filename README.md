@@ -66,7 +66,7 @@ Tout tourne en local avec des modèles open source : **Qwen2.5 3B** et **Qwen2.5
 
 Essai réel sur le PC (vrais manuels TM 5-813-9 et TM 5-692-2, vrai graphe, Qwen sur processeur) : 6/6 tests d'intégration, 0 fuite entre groupes (questions posées une par une), 5 à 245 s par question. Essai dans Discord par rim : OK.
 
-**Évaluation réelle** (vrai corpus, vrai graphe, Qwen2.5 3B sur le processeur du PC, 2 janvier 2027) : **35 scénarios passés** (échantillon de 48 tiré des 144 scénarios réels), car l'essai a été arrêté à 12 h 12 pour tenir le délai de livraison. **22 sur 35 réussissent (63 %).**
+**Évaluation réelle** (vrai corpus, vrai graphe, Qwen2.5 3B sur le processeur du PC, 2 janvier 2027) : **35 scénarios passés** (échantillon de 48 tiré des 144 scénarios réels), car l'essai a été arrêté à 12 h 12 pour tenir le délai de livraison. **22 sur 35 réussissent (63 %)**, en mode de contrôle des citations `strict`.
 
 | Catégorie | Réussis |
 |---|---|
@@ -80,16 +80,16 @@ Essai réel sur le PC (vrais manuels TM 5-813-9 et TM 5-692-2, vrai graphe, Qwen
 | Indicateur | Valeur |
 |---|---|
 | Recherche (8 questions) : Recall@5 · nDCG@5 · MRR@10 | 0,50 · 0,34 · 0,28 |
-| Recherche seule sur 40 questions : Recall@5 | 0,70 |
+| Recherche seule sur 40 questions : Recall@5 · nDCG@5 · MRR@10 | 0,70 · 0,61 · 0,60 |
 | Abstentions ou demandes de précision | 94 % |
-| Phrases soutenues par leur citation | 5,3 % |
+| Citations qui soutiennent leur phrase (contrôle automatique, objectif ≥ 90 %) | 5,3 % (19 citations) |
 | Appels au modèle par question (budget 6) | 3,6 en moyenne |
 | Fuites entre groupes (questions posées une par une) | 0 |
 | Tickets créés | 2, tous après approbation |
 | Dépassements du délai de 900 s | 6 |
 | Latence médiane / p95 | environ 97 s / 900 s |
 
-**Lecture honnête** : la sécurité (accès, MCP, approbation, fuites) tient, mais les réponses texte échouent. La cause principale observée : le contrôle des citations fait par Qwen 3B retire aussi des citations justes (exemple : une bonne réponse sur la cavitation citant TM 5-813-9 p. 15 a été retirée) ; seules 5,3 % des phrases sont jugées soutenues par leur citation. MaintiDoc s'abstient alors au lieu de répondre, d'où 94 % d'abstentions.
+**Lecture honnête** : la sécurité (accès, MCP, approbation, fuites) tient, mais les réponses texte échouent. La cause principale observée : le contrôle des citations fait par Qwen 3B retire aussi des citations justes (exemple : une bonne réponse sur la cavitation citant TM 5-813-9 p. 15 a été retirée) ; seules 5,3 % des citations sont jugées conformes. MaintiDoc s'abstient alors au lieu de répondre, d'où 94 % d'abstentions. Rapport complet : [docs/evaluation_etape4_reel.md](docs/evaluation_etape4_reel.md) (mode de contrôle `strict`).
 
 ## 3. Installation
 
@@ -148,6 +148,7 @@ Options de recherche de l'étape 2 dans l'assistant (`.env`, **désactivées par
 | `MAINTIDOC_FUSION` | `1` | ajoute BM25 à la recherche vectorielle, filtré par groupe **avant** la fusion RRF |
 | `MAINTIDOC_RERANKER` | `1` ou chemin d'un modèle | reclasse les passages avec le reranker d'origine (`1`) ou le reranker adapté (ex. `models/reranker-maintidoc-v2`) |
 | `MAINTIDOC_RERANK_CANDIDATES` | `20` (défaut) | nombre de passages relus par le reranker |
+| `MAINTIDOC_EVIDENCE_MODE` | `strict` (défaut) ou `signaler` | `signaler` garde, avec un avertissement, une citation contestée par le seul modèle ; un chiffre faux est toujours retiré |
 
 **Évaluation réelle :**
 ```bash
@@ -167,7 +168,7 @@ python eval/run_scenarios.py     # 150 scénarios → docs/evaluation_etape4.md
 
 - **Matériel** : le PC n'a pas de GPU NVIDIA, donc 5 à 245 s par réponse ; l'objectif p95 < 30 s n'est pas tenu. Modèles 3B au lieu de 7B pour la même raison.
 - **Corpus** : manuels anciens et en anglais (règle stricte « libre partout »), donc technologie parfois dépassée.
-- **Contrôle des citations trop strict** : avec Qwen 3B, il rejette aussi des citations justes, d'où beaucoup d'abstentions (évaluation réelle : 0/6 en texte). Un modèle juge plus gros (GPU) ou un seuil plus souple corrigerait ce point.
+- **Contrôle des citations trop strict** : avec Qwen 3B, il rejette aussi des citations justes, d'où beaucoup d'abstentions (évaluation réelle : 0/6 en texte). Un modèle juge plus gros (GPU) corrigerait ce point ; le réglage `MAINTIDOC_EVIDENCE_MODE=signaler` garde ces citations avec un avertissement. Les chiffres 22/35 sont ceux du mode `strict` ; le mode `signaler` n'a été essayé en réel que sur 2 questions : une réponse juste (cavitation, TM 5-813-9 p. 15, environ 2 min 30) et une incomplète (TXT-01).
 - **Vérification** : citations et triplets contrôlés automatiquement (règles + modèle juge), pas relus un par un par un humain.
 - **Données fictives** : équipements, historique, tickets et utilisateurs sont inventés pour la démonstration.
 - **Déploiement** : local (127.0.0.1), sans HTTPS ni mise en ligne.
