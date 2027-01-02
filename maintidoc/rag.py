@@ -20,6 +20,13 @@ from maintidoc.prompts import load_prompt
 LLM_MODEL = os.getenv("LLM_MODEL", "qwen2.5:3b")
 TOP_K = {"text": 4, "table": 2, "image": 2}  # nombre de résultats récupérés par type
 
+# Reranker de l'étape 2 (cross-encoder), DÉSACTIVÉ par défaut : sur CPU il ajoute plusieurs secondes par question.
+# MAINTIDOC_RERANKER="" -> désactivé ; "1" -> modèle d'origine (RERANKER_MODEL) ; sinon nom ou dossier du modèle
+# (ex. models/reranker-maintidoc-v2, le reranker adapté). Quand il est actif, on récupère RERANK_CANDIDATES
+# passages texte par similarité, le cross-encoder les relit avec la question, et on garde les TOP_K["text"] meilleurs.
+RERANKER = os.getenv("MAINTIDOC_RERANKER", "").strip()
+RERANK_CANDIDATES = int(os.getenv("MAINTIDOC_RERANK_CANDIDATES", "20"))
+
 # Prompts versionnés : prompts/answer_v1.yaml (cahier des charges V2, §7)
 ANSWER_PROMPT = load_prompt("answer_v1")
 PROMPT = ANSWER_PROMPT["rag"].rstrip("\n")
@@ -108,29 +115,48 @@ def user_groups(user) -> list[str] | None:
     return list(user.get("groups") or []) if isinstance(user, dict) else list(getattr(user, "groups", []) or [])
 
 
+def make_reranker(setting: str):
+    """None si le reranker est désactivé ; sinon un Reranker (modèle chargé à la première question)."""
+    if not setting:
+        return None
+    from maintidoc.rerank import RERANKER_MODEL, Reranker
+
+    return Reranker(name=RERANKER_MODEL if setting == "1" else setting)
+
+
 class RagPipeline:
-    def __init__(self, llm: LLM | None = None, embed_model: BaseEmbedding | None = None, use_clip: bool = True):
+    def __init__(self, llm: LLM | None = None, embed_model: BaseEmbedding | None = None, use_clip: bool = True,
+                 reranker=None):
         from llama_index.llms.ollama import Ollama
 
         self.use_clip = use_clip
+        self.reranker = reranker or make_reranker(RERANKER)
         self.embed_model = embed_model or get_embed_model()
         self.llm = llm or Ollama(model=LLM_MODEL, request_timeout=300, temperature=0.1)
         self.indexes = {"text": load_index("text", self.embed_model), "table": load_index("table", self.embed_model),
                         "image": load_index("image_description", self.embed_model)}
-        self.retrievers = {k: idx.as_retriever(similarity_top_k=TOP_K[k]) for k, idx in self.indexes.items()}
+        self.retrievers = {k: idx.as_retriever(similarity_top_k=self._top_k(k)) for k, idx in self.indexes.items()}
+
+    def _top_k(self, kind: str) -> int:
+        """Nombre de candidats à récupérer : plus de passages texte quand le reranker va les trier."""
+        return RERANK_CANDIDATES if kind == "text" and getattr(self, "reranker", None) else TOP_K[kind]
 
     def _retriever(self, kind: str, groups):
         if groups is None:
             return self.retrievers[kind]
-        return self.indexes[kind].as_retriever(similarity_top_k=TOP_K[kind], filters=group_filter(groups))
+        return self.indexes[kind].as_retriever(similarity_top_k=self._top_k(kind), filters=group_filter(groups))
 
     def retrieve_kind(self, kind: str, question: str, start: int = 1, groups=None) -> list[Source]:
         """Récupère les nœuds d'un seul type ("text", "table" ou "image"), numérotés à partir de start.
         groups : groupes d'accès de l'utilisateur (None = pas de filtre, ex. interface Streamlit locale)."""
         sources = []
-        for i, r in enumerate(self._retriever(kind, groups).retrieve(question), start=start):
+        hits = [(r, r.score) for r in self._retriever(kind, groups).retrieve(question)]
+        reranker = getattr(self, "reranker", None)
+        if kind == "text" and reranker is not None and hits:
+            hits = reranker.rerank(question, [r for r, _ in hits], lambda r: r.node.text, top_n=TOP_K["text"])
+        for i, (r, score) in enumerate(hits, start=start):
             m = r.node.metadata
-            sources.append(Source(i, kind, m["page"], r.node.text, r.score, m.get("image_path"), m.get("caption", ""),
+            sources.append(Source(i, kind, m["page"], r.node.text, score, m.get("image_path"), m.get("caption", ""),
                                   m.get("document_id"), m.get("element_id")))
         # la table CLIP n'a pas de groupes d'accès : pas de recherche CLIP quand on filtre par groupe
         if kind == "image" and self.use_clip and groups is None:
