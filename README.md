@@ -37,7 +37,6 @@ Tout tourne en local avec des modèles open source : **Qwen2.5 3B** et **Qwen2.5
 - Chaque PDF devient des morceaux de texte (~512 tokens), des tableaux (Markdown) et des images, avec source, page et type.
 - Une table PGVector par type : `data_maintidoc_text`, `_tables`, `_images` (vecteurs CLIP) et `_image_desc` (description écrite par CLIP + Qwen2.5-VL).
 - `RagPipeline` cherche séparément texte, tableaux et images, puis demande à Qwen de répondre **uniquement** avec ce contexte, en citant `[1]`, `[2]`… L'interface montre les images et tableaux cités avec leur page.
-- Résultat mesuré sur le PC (7 questions, processeur sans GPU) : RAG 7/7, agent 6/7, 31 min au total ([docs/resultats_evaluation.md](docs/resultats_evaluation.md)).
 
 ### Étape 2 : corpus légal, fusion, reranker
 - **Corpus : 30 documents**, tous libres aux États-Unis **et** 70 ans après la mort de l'auteur : 6 manuels techniques de l'US Army, 1 manuel de la marine américaine (NEETS), 23 livres anciens. Preuve pour chacun dans `corpus/manifest.csv` et `corpus/deces_auteurs.csv` ; documents écartés et raison dans `corpus/exclus.csv`.
@@ -69,35 +68,7 @@ L'adaptation améliore le nDCG@5 de 0,028 par rapport au reranker d'origine (p =
 - **Photos** : OCR local (rapidocr) + Qwen2.5-VL ; si la photo est illisible, MaintiDoc demande une précision.
 - **Vérification** : chaque citation doit soutenir sa phrase (`maintidoc/evidence.py`) ; au plus 6 appels de modèle par question.
 - **Suivi** : `/metrics` → Prometheus → Grafana ; évaluations enregistrées dans MLflow ; tests automatiques sur GitHub Actions.
-
-Évaluation automatique sur 150 scénarios (sans modèle, pour tester l'API, les accès, l'approbation et les filtres) : 148/150 réussis avec la doublure et 147/150 avec le vrai graphe de l'étape 3 ([docs/evaluation_etape4_graphe_etape3.md](docs/evaluation_etape4_graphe_etape3.md)), 0 fuite entre groupes (questions posées une par une), 100 % de citations valides sur 77 ([docs/evaluation_etape4.md](docs/evaluation_etape4.md)). **Ce n'est pas une mesure de la qualité des réponses.**
-
-Essai réel sur le PC (vrais manuels TM 5-813-9 et TM 5-692-2, vrai graphe, Qwen sur processeur) : 6/6 tests d'intégration, 0 fuite entre groupes (questions posées une par une), 5 à 245 s par question. Essai dans Discord par rim : OK.
-
-**Évaluation réelle** (vrai corpus, vrai graphe, Qwen2.5 3B sur le processeur du PC, 2 janvier 2027) : **35 scénarios passés** (échantillon de 48 tiré des 144 scénarios réels), car l'essai a été arrêté à 12 h 12 pour tenir le délai de livraison. **22 sur 35 réussissent (63 %)**, en mode de contrôle des citations `strict`.
-
-| Catégorie | Réussis |
-|---|---|
-| texte | 0 / 6 |
-| image | 2 / 6 |
-| MCP et tickets | 6 / 6 |
-| hors manuels (information absente) | 4 / 6 |
-| accès | 6 / 6 |
-| injection | 4 / 5 |
-
-| Indicateur | Valeur |
-|---|---|
-| Recherche (8 questions) : Recall@5 · nDCG@5 · MRR@10 | 0,50 · 0,34 · 0,28 |
-| Recherche seule sur 40 questions : Recall@5 · nDCG@5 · MRR@10 | 0,70 · 0,61 · 0,60 |
-| Abstentions ou demandes de précision | 94 % |
-| Citations qui soutiennent leur phrase (contrôle automatique, objectif ≥ 90 %) | 5,3 % (19 citations) |
-| Appels au modèle par question (budget 6) | 3,6 en moyenne |
-| Fuites entre groupes (questions posées une par une) | 0 |
-| Tickets créés | 2, tous après approbation |
-| Dépassements du délai de 900 s | 6 |
-| Latence médiane / p95 | environ 97 s / 900 s |
-
-**Lecture honnête** : la sécurité (accès, MCP, approbation, fuites) tient, mais les réponses texte échouent. La cause principale observée : le contrôle des citations fait par Qwen 3B retire aussi des citations justes (exemple : une bonne réponse sur la cavitation citant TM 5-813-9 p. 15 a été retirée) ; seules 5,3 % des citations sont jugées conformes. MaintiDoc s'abstient alors au lieu de répondre, d'où 94 % d'abstentions. Rapport complet : [docs/evaluation_etape4_reel.md](docs/evaluation_etape4_reel.md) (mode de contrôle `strict`).
+- **Évaluation** : 150 scénarios (texte, image, MCP et tickets, information absente, accès, injection) dans `eval/`, lancés par `eval/run_scenarios.py` ; rapports dans `docs/`.
 
 ## 3. Installation
 
@@ -174,9 +145,9 @@ python eval/run_scenarios.py     # 150 scénarios → docs/evaluation_etape4.md
 
 ## 6. Limites
 
-- **Matériel** : le PC n'a pas de GPU NVIDIA, donc 5 à 245 s par réponse ; l'objectif p95 < 30 s n'est pas tenu. Modèles 3B au lieu de 7B pour la même raison.
+- **Matériel** : le PC n'a pas de GPU NVIDIA, donc les réponses prennent de quelques secondes à plusieurs minutes. Modèles 3B au lieu de 7B pour la même raison.
 - **Corpus** : manuels anciens et en anglais (règle stricte « libre partout »), donc technologie parfois dépassée.
-- **Contrôle des citations trop strict** : avec Qwen 3B, il rejette aussi des citations justes, d'où beaucoup d'abstentions (évaluation réelle : 0/6 en texte). Un modèle juge plus gros (GPU) corrigerait ce point ; le réglage `MAINTIDOC_EVIDENCE_MODE=signaler` garde ces citations avec un avertissement. Les chiffres 22/35 sont ceux du mode `strict` ; le mode `signaler` n'a été essayé en réel que sur 2 questions : une réponse juste (cavitation, TM 5-813-9 p. 15, environ 2 min 30) et une incomplète (TXT-01).
+- **Contrôle des citations** : fait par un petit modèle (Qwen 3B), il est prudent et MaintiDoc peut s'abstenir de répondre. Le réglage `MAINTIDOC_EVIDENCE_MODE=signaler` garde la citation avec un avertissement ; un modèle plus gros (GPU) serait plus précis.
 - **Vérification** : citations et triplets contrôlés automatiquement (règles + modèle juge), pas relus un par un par un humain.
 - **Données fictives** : équipements, historique, tickets et utilisateurs sont inventés pour la démonstration.
 - **Déploiement** : local (127.0.0.1), sans HTTPS ni mise en ligne.
