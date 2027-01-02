@@ -1,0 +1,94 @@
+{
+  "resultats": {
+    "bm25": {
+      "recall@5": 0.205607476635514,
+      "mrr@10": 0.14078215398308858,
+      "ndcg@5": 0.15071196740617387,
+      "n": 214
+    },
+    "dense": {
+      "recall@5": 0.7242990654205608,
+      "mrr@10": 0.6052199228601098,
+      "ndcg@5": 0.6253545157384167,
+      "n": 214
+    },
+    "rrf (sans reranker)": {
+      "recall@5": 0.616822429906542,
+      "mrr@10": 0.4029409583147901,
+      "ndcg@5": 0.4421626281399998,
+      "n": 214
+    },
+    "reranker origine": {
+      "recall@5": 0.8037383177570093,
+      "mrr@10": 0.7165943480195817,
+      "ndcg@5": 0.7363416804711812,
+      "n": 214
+    },
+    "reranker adapte": {
+      "recall@5": 0.8177570093457944,
+      "mrr@10": 0.7481308411214953,
+      "ndcg@5": 0.7646752645293438,
+      "n": 214
+    }
+  },
+  "resultats_questions_retrouvees": {
+    "bm25": {
+      "recall@5": 0.23783783783783785,
+      "mrr@10": 0.16285070785070785,
+      "ndcg@5": 0.1743370866211957,
+      "n": 185
+    },
+    "dense": {
+      "recall@5": 0.8378378378378378,
+      "mrr@10": 0.7000922350922352,
+      "ndcg@5": 0.7233830614487631,
+      "n": 185
+    },
+    "rrf (sans reranker)": {
+      "recall@5": 0.7081081081081081,
+      "mrr@10": 0.4634019734019734,
+      "ndcg@5": 0.5080641765858838,
+      "n": 185
+    },
+    "reranker origine": {
+      "recall@5": 0.9243243243243243,
+      "mrr@10": 0.8235199485199486,
+      "ndcg@5": 0.8463628087612582,
+      "n": 185
+    },
+    "reranker adapte": {
+      "recall@5": 0.9405405405405406,
+      "mrr@10": 0.86,
+      "ndcg@5": 0.8791378735636732,
+      "n": 185
+    }
+  },
+  "tests_randomisation": {
+    "p_ndcg5_reranker adapte_vs_reranker origine": 0.0187981201879812,
+    "p_ndcg5_reranker adapte_vs_sans_reranker": 9.999000099990002e-05
+  },
+  "durees_rerank_s": {
+    "reranker origine": 386.6,
+    "reranker adapte": 93.5
+  },
+  "n_questions": 214,
+  "candidats_reclasses": 20,
+  "validation_avant": {
+    "validation_map": 0.9472573839662447,
+    "validation_mrr@10": 0.9472573839662447,
+    "validation_ndcg@10": 0.9609684591772177
+  },
+  "validation_apres": {
+    "validation_map": 0.9936708860759493,
+    "validation_mrr@10": 0.9936708860759493,
+    "validation_ndcg@10": 0.9953282247287525
+  },
+  "questions_train": 653,
+  "questions_val": 79,
+  "paires_train": 2275,
+  "jeux_figes": {
+    "train": "e86ef77c92972768a9ce02fd56325c51bc6bd36a4778626509805e5927931734",
+    "test": "1faa3bfe5784427ca47027b2e7498eb88c30ead83d814fb419ff519d83ed759b"
+  },
+  "passages": 13868
+}
