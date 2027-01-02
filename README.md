@@ -4,7 +4,7 @@ MaintiDoc est un assistant pour les techniciens de maintenance. Il lit des manue
 
 Projet du cours « IA Générative Multi Modale ». Ce fichier suffit pour comprendre le projet ; le dossier `docs/` garde les détails techniques de chaque étape.
 
-> ⏳ **Deux mesures sont encore en cours** : reranker de l'étape 2 et évaluation réelle de l'étape 4. Leurs chiffres seront ajoutés dès qu'ils sont mesurés ; aucun chiffre n'est inventé.
+> ⏳ **Une mesure est encore en cours** : le reranker de l'étape 2. Ses chiffres seront ajoutés dès qu'ils sont mesurés ; aucun chiffre n'est inventé.
 
 ---
 
@@ -66,7 +66,29 @@ Tout tourne en local avec des modèles open source : **Qwen2.5 3B** et **Qwen2.5
 
 Essai réel sur le PC (vrais manuels TM 5-813-9 et TM 5-692-2, vrai graphe, Qwen sur processeur) : 6/6 tests d'intégration, 0 fuite entre groupes (questions posées une par une), 5 à 245 s par question. Essai dans Discord par rim : OK.
 
-> ⏳ **Évaluation réelle (vrai corpus, vrais modèles) : mesure en cours.** Les chiffres (scénarios réussis, Recall@5, nDCG@5, MRR, citations valides, abstentions, fuites, latences) seront ajoutés ici dès qu'ils sont mesurés ; détail dans `docs/evaluation_etape4_reel.md`.
+**Évaluation réelle** (vrai corpus, vrai graphe, Qwen2.5 3B sur le processeur du PC, 2 janvier 2027) : **35 scénarios sur 144**, car l'essai a été arrêté à 12 h 12 pour tenir le délai de livraison. **22 sur 35 réussissent.**
+
+| Catégorie | Réussis |
+|---|---|
+| texte | 0 / 6 |
+| image | 2 / 6 |
+| MCP | 6 / 6 |
+| information absente | 4 / 6 |
+| accès | 6 / 6 |
+| injection | 4 / 5 |
+
+| Indicateur | Valeur |
+|---|---|
+| Recherche (8 questions) : Recall@5 · nDCG@5 · MRR@10 | 0,50 · 0,34 · 0,28 |
+| Recherche seule sur 40 questions : Recall@5 | 0,70 |
+| Abstentions ou demandes de précision | 94 % |
+| Appels au modèle par question (budget 6) | 3,6 en moyenne |
+| Fuites entre groupes | 0 |
+| Tickets créés | 2, tous après approbation |
+| Dépassements du délai de 900 s | 6 |
+| Latence médiane / p95 | 97 s / 900 s |
+
+**Lecture honnête** : la sécurité (accès, MCP, approbation, fuites) tient, mais les réponses texte échouent. La cause principale observée : le contrôle des citations fait par Qwen 3B retire aussi des citations justes (exemple : une bonne réponse sur la cavitation citant TM 5-813-9 p. 15 a été retirée) ; seules 5 % des citations passent ce contrôle automatique. MaintiDoc s'abstient alors au lieu de répondre, d'où 94 % d'abstentions.
 
 ## 3. Installation
 
@@ -144,6 +166,7 @@ python eval/run_scenarios.py     # 150 scénarios → docs/evaluation_etape4.md
 
 - **Matériel** : le PC n'a pas de GPU NVIDIA, donc 5 à 245 s par réponse ; l'objectif p95 < 30 s n'est pas tenu. Modèles 3B au lieu de 7B pour la même raison.
 - **Corpus** : manuels anciens et en anglais (règle stricte « libre partout »), donc technologie parfois dépassée.
+- **Contrôle des citations trop strict** : avec Qwen 3B, il rejette aussi des citations justes, d'où beaucoup d'abstentions (évaluation réelle : 0/6 en texte). Un modèle juge plus gros (GPU) ou un seuil plus souple corrigerait ce point.
 - **Vérification** : citations et triplets contrôlés automatiquement (règles + modèle juge), pas relus un par un par un humain.
 - **Données fictives** : équipements, historique, tickets et utilisateurs sont inventés pour la démonstration.
 - **Déploiement** : local (127.0.0.1), sans HTTPS ni mise en ligne.
