@@ -137,6 +137,14 @@ docker compose --profile observabilite up -d prometheus grafana # http://127.0.0
 ```
 Le mode est choisi par `MAINTIDOC_WORKFLOW` dans `.env` : `fake` (doublure), `maintidoc.api.workflow:build_etape3_demo` (vrai graphe, RAG factice) ou `maintidoc.api.workflow:build_etape3_reel` (vrai graphe, vrais manuels, Qwen). La création du bot Discord et l'association des comptes sont décrites dans [docs/ETAPE4.md](docs/ETAPE4.md).
 
+Options de recherche de l'étape 2 dans l'assistant (`.env`, **désactivées par défaut** car plus lentes sur processeur) :
+
+| Variable | Valeur | Effet |
+|---|---|---|
+| `MAINTIDOC_FUSION` | `1` | ajoute BM25 à la recherche vectorielle, filtré par groupe **avant** la fusion RRF |
+| `MAINTIDOC_RERANKER` | `1` ou chemin d'un modèle | reclasse les passages avec le reranker d'origine (`1`) ou le reranker adapté (ex. `models/reranker-maintidoc-v2`) |
+| `MAINTIDOC_RERANK_CANDIDATES` | `20` (défaut) | nombre de passages relus par le reranker |
+
 **Évaluation réelle :**
 ```bash
 python eval/run_scenarios.py --workflow maintidoc.api.workflow:build_etape3_reel \
