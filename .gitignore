@@ -13,3 +13,4 @@ data/discord_links.json
 data/mcp/
 mlruns/
 mlflow.db
+data/*.pdf

@@ -111,6 +111,8 @@ Les secrets (jeton du bot Discord, `MAINTIDOC_SECRET`, mots de passe) restent da
 
 **Partie 1 (interface Streamlit, un PDF) :**
 ```bash
+# PDF de test de la partie 1 (pas dans Git) : article « Attention Is All You Need », lien officiel arXiv
+curl -L -o data/attention_is_all_you_need.pdf https://arxiv.org/pdf/1706.03762
 python scripts/index_pdf.py mon_manuel.pdf && python scripts/index_images.py mon_manuel.pdf
 streamlit run app.py
 ```
@@ -144,7 +146,7 @@ python eval/run_scenarios.py --workflow maintidoc.api.workflow:build_etape3_reel
 ## 5. Tests
 
 ```bash
-pytest -m "not integration"      # 163 tests sans modèle ni base (quelques secondes)
+pytest -m "not integration"      # tests sans modèle ni base (quelques secondes) ; ceux du PDF de test sont ignorés s'il est absent
 pytest -m integration            # avec PostgreSQL et Ollama (ignorés s'ils ne répondent pas)
 python eval/run_scenarios.py     # 150 scénarios → docs/evaluation_etape4.md
 ```
