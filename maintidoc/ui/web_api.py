@@ -13,7 +13,8 @@ class WebApiError(Exception):
         self.status, self.detail = status, detail
 
 
-MESSAGES = {401: "Session expirée ou identifiants invalides : reconnectez-vous.",
+MESSAGES = {0: "API injoignable : vérifiez qu'elle est lancée, puis réessayez.",
+            401: "Session expirée ou identifiants invalides : reconnectez-vous.",
             403: "Action refusée : votre rôle ou votre groupe ne le permet pas.",
             404: "Élément introuvable (ou brouillon déjà traité).",
             409: "Le brouillon a changé depuis son affichage : relisez-le puis approuvez à nouveau.",
@@ -34,7 +35,12 @@ class WebApiClient:
 
     def _req(self, method: str, path: str, **kw):
         headers = {"Authorization": f"Bearer {self.token}"} if self.token else {}
-        r = self.http.request(method, path, headers=headers, **kw)
+        try:
+            r = self.http.request(method, path, headers=headers, **kw)
+        except httpx.TimeoutException:
+            raise WebApiError(504, "pas de réponse de l'API") from None
+        except httpx.TransportError:                 # API arrêtée ou mauvaise adresse
+            raise WebApiError(0, "connexion impossible") from None
         if r.status_code >= 400:
             try:
                 detail = r.json().get("detail", r.text)

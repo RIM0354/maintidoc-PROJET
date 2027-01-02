@@ -26,6 +26,7 @@ textes écrits pour la démonstration, pas des manuels. En mode réel, seules de
 | Questions d'évaluation | écrites automatiquement depuis un passage (méthode de l'étape 2), relecture automatique | temps de relecture humaine non disponible | indicateurs à lire comme une mesure sur questions générées |
 | Injection | filtres par motifs + séparation stricte données / actions | une formulation nouvelle peut passer un filtre | elle ne peut toutefois déclencher aucune action (approbation obligatoire) |
 | Identités | annuaire fictif dans un fichier, quotas en mémoire | projet de démonstration, pas de vrais comptes | pas prévu pour plusieurs serveurs ; redémarrage = quotas remis à zéro |
+| Demandes simultanées | l'agent garde le groupe de l'utilisateur en mémoire partagée : deux questions posées en même temps peuvent mélanger les droits | démonstration prévue pour une personne à la fois | « 0 fuite » mesuré une demande à la fois ; ajouter un verrou ou un agent par demande avant un usage à plusieurs |
 | Déploiement | Docker Compose local, API sur 127.0.0.1, sans HTTPS ni mise en ligne | mise en ligne non demandée, et rien de public sans l'accord de rim | utilisable sur le poste local |
 | Choix d'outils | PGVector au lieu de Qdrant, BGE-small au lieu de BGE-M3, pas de MinIO | la partie 1 impose PGVector et le tableau du prof l'autorise ; le V2 les donne comme « choix possibles » | choix expliqué, pas une fonction manquante |
 

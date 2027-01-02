@@ -73,9 +73,9 @@ Tout tourne en local avec des modèles open source : **Qwen2.5 3B** et **Qwen2.5
 - **Vérification** : chaque citation doit soutenir sa phrase (`maintidoc/evidence.py`) ; au plus 6 appels de modèle par question.
 - **Suivi** : `/metrics` → Prometheus → Grafana ; évaluations enregistrées dans MLflow ; tests automatiques sur GitHub Actions.
 
-Évaluation automatique sur 150 scénarios (sans modèle, pour tester l'API, les accès, l'approbation et les filtres) : 148/150 réussis, 0 fuite entre groupes, 100 % de citations valides sur 77 ([docs/evaluation_etape4.md](docs/evaluation_etape4.md)). **Ce n'est pas une mesure de la qualité des réponses.**
+Évaluation automatique sur 150 scénarios (sans modèle, pour tester l'API, les accès, l'approbation et les filtres) : 148/150 réussis, 0 fuite entre groupes (questions posées une par une), 100 % de citations valides sur 77 ([docs/evaluation_etape4.md](docs/evaluation_etape4.md)). **Ce n'est pas une mesure de la qualité des réponses.**
 
-Essai réel sur le PC (vrais manuels TM 5-813-9 et TM 5-692-2, vrai graphe, Qwen sur processeur) : 6/6 tests d'intégration, 0 fuite entre groupes, 5 à 245 s par question. Essai dans Discord par rim : OK.
+Essai réel sur le PC (vrais manuels TM 5-813-9 et TM 5-692-2, vrai graphe, Qwen sur processeur) : 6/6 tests d'intégration, 0 fuite entre groupes (questions posées une par une), 5 à 245 s par question. Essai dans Discord par rim : OK.
 
 > ⚠️ **À COMPLÉTER : évaluation réelle (vrai corpus, vrais modèles)**
 >
@@ -122,6 +122,8 @@ streamlit run app.py
 python scripts/download_corpus.py        # télécharge les 30 PDF
 python scripts/download_corpus.py --verifier   # vérifie leur SHA-256
 python scripts/build_passages.py         # découpe en passages (data/corpus/passages.jsonl)
+# tables à part pour le corpus (obligatoire) ; PowerShell : $env:MAINTIDOC_TABLE_PREFIX="corpus"
+export MAINTIDOC_TABLE_PREFIX=corpus
 python scripts/index_passages.py data/corpus/passages.jsonl USARMY-TM-5-813-9 USARMY-TM-5-692-2
 python scripts/eval_reranker.py          # compare BM25, BGE-M3, RRF, reranker d'origine et adapté
 ```
@@ -135,7 +137,7 @@ python -m maintidoc.bot.discord_bot                             # bot Discord (l
 docker compose up -d --build mcp api bot
 docker compose --profile observabilite up -d prometheus grafana # http://127.0.0.1:3000
 ```
-Le mode est choisi par `MAINTIDOC_WORKFLOW` dans `.env` : `fake` (doublure), `maintidoc.api.workflow:build_etape3_demo` (vrai graphe, RAG factice) ou `maintidoc.api.workflow:build_etape3_reel` (vrai graphe, vrais manuels, Qwen). La création du bot Discord et l'association des comptes sont décrites dans [docs/ETAPE4.md](docs/ETAPE4.md).
+Le mode est choisi par `MAINTIDOC_WORKFLOW` dans `.env` : `fake` (doublure), `maintidoc.api.workflow:build_etape3_demo` (vrai graphe, RAG factice) ou `maintidoc.api.workflow:build_etape3_reel` (vrai graphe, vrais manuels, Qwen). En mode réel, mettre aussi dans `.env` le même `MAINTIDOC_TABLE_PREFIX` qu'à l'indexation et `MAINTIDOC_TIMEOUT_S=300` sur un PC sans GPU. La création du bot Discord et l'association des comptes sont décrites dans [docs/ETAPE4.md](docs/ETAPE4.md).
 
 Options de recherche de l'étape 2 dans l'assistant (`.env`, **désactivées par défaut** car plus lentes sur processeur) :
 

@@ -12,6 +12,8 @@ COPY maintidoc ./maintidoc
 COPY config ./config
 COPY scripts ./scripts
 COPY prompts ./prompts
+# BM25 (finetune/dataset.py) sert à la recherche hybride quand MAINTIDOC_FUSION=1
+COPY finetune ./finetune
 RUN useradd --create-home maintidoc && mkdir -p /app/data && chown maintidoc /app/data
 USER maintidoc
 ENV PYTHONUNBUFFERED=1

@@ -64,3 +64,19 @@ def test_la_page_web_ne_contacte_que_l_api():
     src = open("client_web.py", encoding="utf-8").read()
     for direct in ("maintidoc.rag", "maintidoc.agent", "maintidoc.workflow", "mcp_client", "build_agent"):
         assert direct not in src
+
+
+def test_api_arretee_ou_trop_lente_donne_un_message_clair():
+    import httpx
+    import pytest
+
+    from maintidoc.ui.web_api import WebApiClient, WebApiError, explain
+
+    for panne, status, mot in ((httpx.ConnectError, 0, "injoignable"), (httpx.ReadTimeout, 504, "Délai")):
+        def handler(request, panne=panne):
+            raise panne("panne", request=request)
+
+        api = WebApiClient(http=httpx.Client(base_url="http://api.test", transport=httpx.MockTransport(handler)))
+        with pytest.raises(WebApiError) as e:
+            api.login("u", "p")
+        assert e.value.status == status and mot in explain(e.value)
