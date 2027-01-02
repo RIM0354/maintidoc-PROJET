@@ -27,6 +27,12 @@ TOP_K = {"text": 4, "table": 2, "image": 2}  # nombre de résultats récupérés
 RERANKER = os.getenv("MAINTIDOC_RERANKER", "").strip()
 RERANK_CANDIDATES = int(os.getenv("MAINTIDOC_RERANK_CANDIDATES", "20"))
 
+# Fusion hybride (étape 2, cahier V2 §5), DÉSACTIVÉE par défaut : MAINTIDOC_FUSION=1 ajoute une recherche lexicale
+# BM25 sur les passages texte déjà stockés dans PGVector, filtrée par groupe d'accès AVANT la fusion (aucune fuite),
+# puis fusionne BM25 et la recherche vectorielle par RRF (maintidoc/fusion.py) ; le reranker, s'il est actif, trie ensuite.
+FUSION = os.getenv("MAINTIDOC_FUSION", "").strip().lower() in ("1", "true", "oui", "bm25")
+BM25_POOL = 200   # résultats BM25 examinés avant le filtre par groupe
+
 # Prompts versionnés : prompts/answer_v1.yaml (cahier des charges V2, §7)
 ANSWER_PROMPT = load_prompt("answer_v1")
 PROMPT = ANSWER_PROMPT["rag"].rstrip("\n")
@@ -131,6 +137,8 @@ class RagPipeline:
 
         self.use_clip = use_clip
         self.reranker = reranker or make_reranker(RERANKER)
+        self.fusion = FUSION
+        self.lexical = None   # (nœuds texte, index BM25), construit à la première question si la fusion est active
         self.embed_model = embed_model or get_embed_model()
         self.llm = llm or Ollama(model=LLM_MODEL, request_timeout=300, temperature=0.1)
         self.indexes = {"text": load_index("text", self.embed_model), "table": load_index("table", self.embed_model),
@@ -139,7 +147,31 @@ class RagPipeline:
 
     def _top_k(self, kind: str) -> int:
         """Nombre de candidats à récupérer : plus de passages texte quand le reranker va les trier."""
-        return RERANK_CANDIDATES if kind == "text" and getattr(self, "reranker", None) else TOP_K[kind]
+        active = getattr(self, "reranker", None) or getattr(self, "fusion", False)
+        return RERANK_CANDIDATES if kind == "text" and active else TOP_K[kind]
+
+    def _lexical_index(self):
+        """Index BM25 de tous les passages texte de PGVector (une seule fois, en mémoire)."""
+        if self.lexical is None:
+            from finetune.dataset import BM25
+
+            nodes = self.indexes["text"].vector_store.get_nodes()
+            self.lexical = (nodes, BM25([n.get_content() for n in nodes]))
+        return self.lexical
+
+    def _bm25_hits(self, question: str, groups) -> list:
+        """Passages texte classés par BM25, en ne gardant que ceux des groupes de l'utilisateur (filtre avant fusion)."""
+        from types import SimpleNamespace
+
+        nodes, bm25 = self._lexical_index()
+        allowed = None if groups is None else set(group_filter(groups).filters[0].value)
+        hits = []
+        for i, score in bm25.search(question, top_k=BM25_POOL):
+            node = nodes[i]
+            if allowed is not None and not (set(node.metadata.get("groups") or []) & allowed):
+                continue
+            hits.append(SimpleNamespace(node=node, score=score))
+        return hits[:RERANK_CANDIDATES]
 
     def _retriever(self, kind: str, groups):
         if groups is None:
@@ -152,6 +184,14 @@ class RagPipeline:
         sources = []
         hits = [(r, r.score) for r in self._retriever(kind, groups).retrieve(question)]
         reranker = getattr(self, "reranker", None)
+        if kind == "text" and getattr(self, "fusion", False):
+            from maintidoc.fusion import rrf
+
+            dense = [r for r, _ in hits]
+            hits = rrf([dense, self._bm25_hits(question, groups)], key=lambda r: getattr(r.node, "node_id", r.node.text),
+                       top_n=RERANK_CANDIDATES)
+            if reranker is None:
+                hits = hits[:TOP_K["text"]]
         if kind == "text" and reranker is not None and hits:
             hits = reranker.rerank(question, [r for r, _ in hits], lambda r: r.node.text, top_n=TOP_K["text"])
         for i, (r, score) in enumerate(hits, start=start):

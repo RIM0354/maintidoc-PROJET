@@ -171,3 +171,58 @@ def test_reranker_desactive_par_defaut(monkeypatch):
     assert pipeline._top_k("text") == TOP_K["text"]
     pipeline.reranker = FakeReranker()
     assert pipeline._top_k("text") == RERANK_CANDIDATES and pipeline._top_k("table") == TOP_K["table"]
+
+
+# --- fusion hybride BM25 + vectoriel (RRF), désactivée par défaut ---
+
+class FakeBM25:
+    def __init__(self, order):
+        self.order = order
+
+    def search(self, query, top_k=20):
+        return [(i, 10.0 - r) for r, i in enumerate(self.order)][:top_k]
+
+
+def lex_node(nid, text, groups):
+    return SimpleNamespace(node_id=nid, text=text, metadata={"type": "text", "page": int(nid[1:]), "groups": groups})
+
+
+def fusion_pipeline():
+    pipeline = make_pipeline()
+    pipeline.fusion = True
+    pipeline.reranker = None
+    dense = [SimpleNamespace(node=lex_node("p1", "densité", ["pompes"]), score=0.9),
+             SimpleNamespace(node=lex_node("p2", "commun", ["pompes"]), score=0.8)]
+    pipeline.retrievers["text"] = FakeRetriever(dense)
+    # avec un filtre par groupe, PGVector filtre lui-même la recherche vectorielle (ici : que des passages « pompes »)
+    pipeline.indexes = {"text": SimpleNamespace(as_retriever=lambda **kw: FakeRetriever(dense))}
+    nodes = [lex_node("p2", "commun", ["pompes"]), lex_node("p3", "lexical", ["pompes"]),
+             lex_node("p9", "secret moteurs", ["moteurs"])]
+    pipeline.lexical = (nodes, FakeBM25([2, 0, 1]))   # BM25 classe d'abord le passage « moteurs »
+    return pipeline
+
+
+def test_fusion_desactivee_par_defaut():
+    from maintidoc.rag import FUSION
+    assert FUSION is False
+
+
+def test_fusion_rrf_fait_remonter_le_passage_trouve_par_les_deux_recherches():
+    pipeline = fusion_pipeline()
+    sources = pipeline.retrieve_kind("text", "question", groups=None)
+    assert sources[0].page == 2          # présent dans BM25 ET dans la recherche vectorielle
+    assert {s.page for s in sources} == {1, 2, 3, 9}
+
+
+def test_fusion_bm25_respecte_le_filtre_par_groupe():
+    pipeline = fusion_pipeline()
+    sources = pipeline.retrieve_kind("text", "question", groups=["pompes"])
+    assert 9 not in {s.page for s in sources}     # passage du groupe « moteurs » jamais renvoyé
+    assert {s.page for s in sources} == {1, 2, 3}
+
+
+def test_fusion_puis_reranker():
+    pipeline = fusion_pipeline()
+    pipeline.reranker = FakeReranker()
+    pipeline.retrieve_kind("text", "question", groups=["pompes"])
+    assert pipeline.reranker.calls == [("question", 3)]
