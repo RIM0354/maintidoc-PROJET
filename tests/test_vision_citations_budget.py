@@ -43,7 +43,7 @@ def photo(text: str = "", size=(640, 240), plain=False) -> bytes:
 
 # --- prompts et versions -----------------------------------------------------------------------
 def test_les_quatre_prompts_versionnes_existent():
-    assert USED == ("answer_v1", "visual_analysis_v1", "evidence_check_v1", "ticket_draft_v1")
+    assert USED == ("answer_v2", "visual_analysis_v1", "evidence_check_v1", "ticket_draft_v1")
     for name in USED:
         assert load_prompt(name)["version"] == name
 
@@ -51,8 +51,8 @@ def test_les_quatre_prompts_versionnes_existent():
 def test_le_code_utilise_les_prompts_yaml():
     from maintidoc.agent import SYSTEM_PROMPT
     from maintidoc.rag import PROMPT
-    assert PROMPT == load_prompt("answer_v1")["rag"].rstrip("\n")
-    assert SYSTEM_PROMPT == load_prompt("answer_v1")["agent_system"].rstrip("\n")
+    assert PROMPT == load_prompt("answer_v2")["rag"].rstrip("\n")
+    assert SYSTEM_PROMPT == load_prompt("answer_v2")["agent_system"].rstrip("\n")
 
 
 # --- budget ------------------------------------------------------------------------------------
@@ -87,6 +87,13 @@ def test_regle_des_chiffres():
     assert rule_check("La pression maximale est de 6 bar [1].", {1: EVID[0]["text"]}) == {}
     assert 1 in rule_check("La pression maximale est de 8 bar [1].", {1: EVID[0]["text"]})
     assert rule_check("Voir le tableau [1] (p. 3).", {1: EVID[0]["text"]}) == {}   # page citée, pas un chiffre
+
+
+def test_regle_des_chiffres_sans_faux_rejet():
+    passage = {1: "Inspect the three pump bearings every 6 months; see TM 5-692-2."}
+    ok = "1. Selon le manuel TM 5-692-2, on inspecte les 3 roulements de la pompe P-101 tous les 6 mois [1]."
+    assert rule_check(ok, passage) == {}                       # liste, manuel, équipement, nombre en lettres
+    assert 1 in rule_check("On inspecte les roulements tous les 12 mois [1].", passage)   # vrai chiffre faux
 
 
 def test_citation_au_chiffre_faux_retiree():

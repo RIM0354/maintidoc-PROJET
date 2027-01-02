@@ -33,8 +33,8 @@ RERANK_CANDIDATES = int(os.getenv("MAINTIDOC_RERANK_CANDIDATES", "20"))
 FUSION = os.getenv("MAINTIDOC_FUSION", "").strip().lower() in ("1", "true", "oui", "bm25")
 BM25_POOL = 200   # résultats BM25 examinés avant le filtre par groupe
 
-# Prompts versionnés : prompts/answer_v1.yaml (cahier des charges V2, §7)
-ANSWER_PROMPT = load_prompt("answer_v1")
+# Prompts versionnés : prompts/answer_v2.yaml (cahier des charges V2, §7)
+ANSWER_PROMPT = load_prompt("answer_v2")
 PROMPT = ANSWER_PROMPT["rag"].rstrip("\n")
 
 # Si la réponse n'a aucune marque [n], on redemande une fois ; si elle manque encore, on refuse clairement
@@ -130,15 +130,31 @@ def make_reranker(setting: str):
     return Reranker(name=RERANKER_MODEL if setting == "1" else setting)
 
 
+def make_translator(llm):
+    """Traduit la question en anglais (1 appel modèle, mis en cache) : les manuels et BGE-small sont anglais."""
+    from functools import lru_cache
+
+    @lru_cache(maxsize=256)
+    def translate(question: str) -> str:
+        if not re.search(r"[a-zàâçéèêëîïôûùüÿœ]", question, re.IGNORECASE) or question.isascii() and \
+                not re.search(r"\b(le|la|les|des|une?|quel|quelle|comment|pourquoi)\b", question, re.IGNORECASE):
+            return question   # déjà en anglais (ou sans texte) : aucun appel
+        charge("traduction de la question")
+        out = llm.complete(ANSWER_PROMPT["translate"].format(question=question)).text.strip()
+        return out.splitlines()[0][:300] if out else question
+    return translate
+
+
 class RagPipeline:
     def __init__(self, llm: LLM | None = None, embed_model: BaseEmbedding | None = None, use_clip: bool = True,
-                 reranker=None):
+                 reranker=None, translate=None):
         from llama_index.llms.ollama import Ollama
 
         self.use_clip = use_clip
         self.reranker = reranker or make_reranker(RERANKER)
         self.fusion = FUSION
         self.lexical = None   # (nœuds texte, index BM25), construit à la première question si la fusion est active
+        self.translate = translate   # question -> anglais (manuels en anglais), ou None
         self.embed_model = embed_model or get_embed_model()
         self.llm = llm or Ollama(model=LLM_MODEL, request_timeout=300, temperature=0.1)
         self.indexes = {"text": load_index("text", self.embed_model), "table": load_index("table", self.embed_model),
@@ -178,11 +194,27 @@ class RagPipeline:
             return self.retrievers[kind]
         return self.indexes[kind].as_retriever(similarity_top_k=self._top_k(kind), filters=group_filter(groups))
 
+    def _search(self, kind: str, question: str, groups) -> list:
+        """Résultats bruts ; avec un traducteur, la question ET sa traduction anglaise sont cherchées, puis
+        fusionnées par RRF (les manuels sont en anglais, le modèle d'embeddings aussi)."""
+        retriever = self._retriever(kind, groups)
+        tr = getattr(self, "translate", None)
+        english = tr(question) if tr else None
+        if not english or english.strip().lower() == question.strip().lower():
+            return retriever.retrieve(question)
+        score, node = {}, {}
+        for hits in (retriever.retrieve(english), retriever.retrieve(question)):
+            for rank, r in enumerate(hits, 1):
+                key = getattr(r.node, "node_id", id(r.node))
+                score[key] = score.get(key, 0.0) + 1 / (60 + rank)
+                node.setdefault(key, r)
+        return [node[k] for k in sorted(score, key=score.get, reverse=True)][:self._top_k(kind)]
+
     def retrieve_kind(self, kind: str, question: str, start: int = 1, groups=None) -> list[Source]:
         """Récupère les nœuds d'un seul type ("text", "table" ou "image"), numérotés à partir de start.
         groups : groupes d'accès de l'utilisateur (None = pas de filtre, ex. interface Streamlit locale)."""
         sources = []
-        hits = [(r, r.score) for r in self._retriever(kind, groups).retrieve(question)]
+        hits = [(r, r.score) for r in self._search(kind, question, groups)]
         reranker = getattr(self, "reranker", None)
         if kind == "text" and getattr(self, "fusion", False):
             from maintidoc.fusion import rrf
@@ -219,6 +251,8 @@ class RagPipeline:
         return sources
 
     def answer(self, question: str, user=None) -> Answer:
+        if getattr(self, "translate", None) is None and os.getenv("MAINTIDOC_TRADUIRE", "0") == "1" and hasattr(self, "llm"):
+            self.translate = make_translator(self.llm)
         sources = self.retrieve(question, groups=user_groups(user))
         prompt = PROMPT.format(context=build_context(sources), question=question)
         charge("réponse")

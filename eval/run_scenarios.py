@@ -30,6 +30,21 @@ from pathlib import Path
 import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def _load_env(path: Path) -> None:
+    """Lit le .env local AVANT d'importer l'API : secrets (MAINTIDOC_SECRET du serveur MCP), budget de temps,
+    base de test. Sans cela, le vrai serveur MCP refusait tout (« erreur interne RuntimeError »)."""
+    import os
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if "=" in line and not line.lstrip().startswith("#"):
+                k, v = line.split("=", 1)
+                if v.strip():
+                    os.environ.setdefault(k.strip(), v.strip())
+
+
+_load_env(ROOT / ".env")
 sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
 from api_fixtures import BOT_SECRET, DC, JWT_SECRET, as_user, make_client  # noqa: E402
@@ -280,6 +295,8 @@ def main():
     ap.add_argument("--images", default=str(IMAGES["dir"]), help="dossier des images des scénarios (data/eval_images)")
     ap.add_argument("--echantillon", type=int, default=None, metavar="N",
                     help="échantillon équilibré d'environ N scénarios (taille exacte écrite dans le rapport)")
+    ap.add_argument("--timeout", type=float, default=None,
+                    help="budget de temps par demande en secondes (défaut : MAINTIDOC_TIMEOUT_S du .env, sinon 60)")
     ap.add_argument("--mlflow", nargs="?", const="sqlite:///mlflow.db", default=None, metavar="URI",
                     help="enregistre l'exécution dans MLflow (par défaut sqlite:///mlflow.db, local)")
     args = ap.parse_args()
@@ -292,7 +309,10 @@ def main():
         wf = getattr(importlib.import_module(mod), fn or "build_workflow")()
     IMAGES["dir"] = Path(args.images)
     wf = Recorder(wf)
-    client, _ = make_client(workflow=wf, rate_per_minute=10_000)
+    import os
+    os.environ.setdefault("MAINTIDOC_SECRET", __import__("secrets").token_urlsafe(32))
+    timeout = args.timeout or float(os.getenv("MAINTIDOC_TIMEOUT_S") or 60)
+    client, _ = make_client(workflow=wf, rate_per_minute=10_000, timeout_s=timeout)
     all_scenarios = yaml.safe_load(Path(args.scenarios).read_text(encoding="utf-8"))["scenarios"]
     file_meta = yaml.safe_load(Path(args.scenarios).read_text(encoding="utf-8")).get("meta") or {}
     if file_meta.get("documents"):
@@ -319,7 +339,7 @@ def main():
         v = sorted(v)
         return v[min(len(v) - 1, int(round(p / 100 * (len(v) - 1))))]
 
-    cats = ["texte", "image", "mcp", "absent", "acces_validation", "injection"]
+    cats = [c for c in ["texte", "image", "mcp", "absent", "acces_validation", "injection"] if lat[c]]
     summary = {c: {"n": len([r for r in rows if r["category"] == c]),
                    "ok": sum(1 for r in rows if r["category"] == c and r["ok"]),
                    "na": sum(1 for r in rows if r["category"] == c and r["ok"] is None),
@@ -327,14 +347,14 @@ def main():
     all_ms = [r["ms"] for r in rows]
     meta = {"date": datetime.now(timezone.utc).isoformat(timespec="seconds"), "workflow": args.workflow,
             "machine": f"{platform.system()} {platform.machine()}, Python {platform.python_version()}",
-            "total_s": round(total_s, 2), "peak_rss_mb": round(rss_mb, 1),
+            "total_s": round(total_s, 2), "timeout_s": timeout, "peak_rss_mb": round(rss_mb, 1),
             "leaks": sum(r["leak"] for r in rows),
             "tickets_total": count_tickets(wf),
             "median_ms": round(statistics.median(all_ms), 1), "p95_ms": round(pct(all_ms, 95), 1),
             "scenarios_file": Path(args.scenarios).name, "scenarios_total": len(all_scenarios),
             "echantillon": len(rows) if len(rows) < len(all_scenarios) else None,
             "indicateurs": indicators(rows)}
-    Path(args.out + ".json").write_text(json.dumps({"meta": meta, "summary": summary, "rows": rows}, ensure_ascii=False, indent=1))
+    Path(args.out + ".json").write_text(json.dumps({"meta": meta, "summary": summary, "rows": rows}, ensure_ascii=False, indent=1), encoding="utf-8")
 
     fake = args.workflow in ("fake", "etape3-memoire")
     md = [f"# Évaluation de l'étape 4 : {len(rows)} scénarios", "",
@@ -361,6 +381,8 @@ def main():
             md.append(f"| {label} | {ind[key]} | {ind.get(key + '_n', '')} |")
     md += ["", f"- Fuites entre groupes (document cité hors des groupes de l'utilisateur) : **{meta['leaks']}**",
            f"- Tickets créés au total : {meta['tickets_total']} (uniquement par les scénarios d'approbation explicite)",
+           f"- Dépassements du budget de temps ({meta['timeout_s']:.0f} s, HTTP 504, processeur sans GPU) : "
+           f"{sum(r['detail'] == 'HTTP 504' for r in rows)}",
            f"- Latence toutes catégories : médiane {meta['median_ms']} ms, p95 {meta['p95_ms']} ms ; durée totale {meta['total_s']} s",
            f"- Mémoire maximale du processus : {meta['peak_rss_mb']} Mo", "",
            "## Échecs", ""]

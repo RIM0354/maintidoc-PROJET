@@ -18,7 +18,7 @@ from maintidoc.budget import langchain_handler
 from maintidoc.prompts import load_prompt
 from maintidoc.rag import LLM_MODEL, Answer, RagPipeline, Source, enforce_citations, user_groups
 
-SYSTEM_PROMPT = load_prompt("answer_v1")["agent_system"].rstrip("\n")   # prompts/answer_v1.yaml
+SYSTEM_PROMPT = load_prompt("answer_v2")["agent_system"].rstrip("\n")   # prompts/answer_v2.yaml
 
 
 class MaintiDocAgent:
@@ -78,13 +78,25 @@ class MaintiDocAgent:
         thread_id = thread_id or uuid.uuid4().hex
         self.groups = user_groups(user)
         self.sources = []
+        if os.getenv("MAINTIDOC_TRADUIRE", "0") == "1" and getattr(self.pipeline, "translate", None) is None \
+                and hasattr(self.pipeline, "llm"):
+            from maintidoc.rag import make_translator
+            self.pipeline.translate = make_translator(self.pipeline.llm)
         # chaque appel du modèle (boucle d'outils comprise) est compté dans le budget de la demande
         config = {"configurable": {"thread_id": thread_id}, "callbacks": [langchain_handler()]}
         out = self.graph.invoke({"messages": [{"role": "user", "content": question}]}, config)
+        if not self.sources:
+            # Constaté à l'essai réel : le petit modèle répond parfois sans appeler d'outil, donc sans rien à
+            # citer. On fait la recherche à sa place (question traduite si MAINTIDOC_TRADUIRE=1) et on la lui donne.
+            found = self._collect(self._find("text", question))
+            if found:
+                msg = (f"Résultats de search_documents :\n{found}\n\nRéponds à la question « {question} » "
+                       "uniquement avec ces résultats, en terminant chaque phrase par le numéro [n] qui la prouve.")
+                out = self.graph.invoke({"messages": [{"role": "user", "content": msg}]}, config)
 
         def regenerate(_previous: str) -> str:
             # même fil : l'agent garde ses résultats numérotés et doit seulement les citer
-            again = self.graph.invoke({"messages": [{"role": "user", "content": load_prompt("answer_v1")["agent_retry"]}]}, config)
+            again = self.graph.invoke({"messages": [{"role": "user", "content": load_prompt("answer_v2")["agent_retry"]}]}, config)
             return again["messages"][-1].content
 
         return enforce_citations(Answer(out["messages"][-1].content, list(self.sources)), regenerate)
