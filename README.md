@@ -4,6 +4,8 @@ MaintiDoc est un assistant pour les techniciens de maintenance. Il lit des manue
 
 Projet du cours « IA Générative Multi Modale ». Ce fichier suffit pour comprendre le projet ; le dossier `docs/` garde les détails techniques de chaque étape.
 
+**Vidéo de démonstration** : [docs/demo_maintidoc.mp4](docs/demo_maintidoc.mp4) (3 min 18).
+
 ---
 
 ## 1. Vue d'ensemble
@@ -43,6 +45,7 @@ Tout tourne en local avec des modèles open source : **Qwen2.5 3B** et **Qwen2.5
 - **Les PDF ne sont pas dans Git** : le dépôt garde l'adresse officielle et l'empreinte SHA-256 (`corpus/manifest.lock.csv`). `scripts/download_corpus.py` les retélécharge et les vérifie.
 - **Recherche** : BM25 et BGE-M3 fusionnés par RRF (k = 60), puis les 20 premiers reclassés par le reranker.
 - **Adaptation du reranker** : questions générées depuis les passages (Qwen2.5-3B), filtrées, négatifs difficiles, contrôle par Qwen2.5-7B ; découpage par document (un document n'est jamais à la fois en entraînement et en test) ; jeux figés par SHA-256 avant l'entraînement (`finetune/jeux_figes.json`). Entraînement sur GPU T4 (Kaggle) : `finetune/etape2_complete_colab.ipynb`.
+- **Dataset** : `finetune/donnees/train.jsonl` (732 triplets, validation comprise) et `test.jsonl` (214), questions écrites et contrôlées par des modèles.
 - **Sortie structurée** (`maintidoc/schema.py`) : `answered`, `needs_clarification` ou `abstained`, avec citations et incertitudes ; une réponse sans source est refusée.
 
 **Mesures du reranker** (214 questions de test, 946 triplets valides, 6 documents de test jamais vus à l'entraînement) :

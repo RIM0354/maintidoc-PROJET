@@ -1,0 +1,2 @@
+finetune/donnees/*.jsonl -text
+*.mp4 binary
