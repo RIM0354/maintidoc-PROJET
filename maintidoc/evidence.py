@@ -11,6 +11,7 @@ Deux contrôles, dans cet ordre :
 Une citation non soutenue est retirée ; s'il n'en reste aucune, la réponse passe en abstention.
 """
 import json
+import os
 import re
 
 from maintidoc.budget import BudgetExceeded, charge, remaining
@@ -110,6 +111,10 @@ def verify(output: dict, evidence: list[dict], checker=None) -> dict:
     key = lambda e: (e["document_id"], e["page"], e["element_id"])
     bad = rule_check(answer, passages)
     method = ["chiffres"]
+    # MAINTIDOC_EVIDENCE_MODE : « strict » (défaut, chiffres publiés) retire toute citation refusée ;
+    # « signaler » garde une citation que seul le modèle conteste (règle des chiffres respectée), avec un avertissement.
+    signal = os.getenv("MAINTIDOC_EVIDENCE_MODE", "strict") == "signaler"
+    doubtful: dict[int, str] = {}
     if checker is not None:
         if remaining() == 0:
             out.setdefault("uncertainties", []).append(
@@ -118,7 +123,10 @@ def verify(output: dict, evidence: list[dict], checker=None) -> dict:
             try:
                 for r, (ok, why) in checker(answer, passages).items():
                     if not ok and r not in bad:
-                        bad[r] = why or "le passage ne soutient pas la phrase"
+                        if signal:
+                            doubtful[r] = why or "le passage ne soutient pas la phrase"
+                        else:
+                            bad[r] = why or "le passage ne soutient pas la phrase"
                 method.append("modèle")
             except BudgetExceeded:
                 out.setdefault("uncertainties", []).append("Vérification par le modèle non faite (budget atteint).")
@@ -130,9 +138,13 @@ def verify(output: dict, evidence: list[dict], checker=None) -> dict:
     kept = [c for c in out["citations"] if (c["document_id"], c["page"], c["element_id"]) not in bad_keys]
     for (doc, page, _), (r, why) in bad_keys.items():
         out.setdefault("uncertainties", []).append(f"Citation [{r}] ({doc}, p. {page}) retirée : {why}.")
+    for r, why in doubtful.items():
+        out.setdefault("uncertainties", []).append(
+            f"Citation [{r}] non confirmée par la vérification automatique ({why}) : à vérifier dans le manuel.")
     out["citations"] = kept
     out["evidence_check"] = {"checked": len(out["citations"]) + len(bad_keys), "supported": len(kept),
-                             "method": "+".join(method)}
+                             "method": "+".join(method), "mode": "signaler" if signal else "strict",
+                             "unconfirmed": len(doubtful)}
     if not kept and out.get("status") == "answered":
         out["status"] = "abstained"
         out.setdefault("uncertainties", []).append("Aucune citation ne soutient la réponse : à vérifier dans le manuel.")

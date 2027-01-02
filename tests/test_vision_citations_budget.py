@@ -101,13 +101,37 @@ def test_citation_au_chiffre_faux_retiree():
            "uncertainties": []}
     res = verify(out, EVID)
     assert res["citations"] == [CIT[1]] and res["status"] == "answered"
-    assert res["evidence_check"] == {"checked": 2, "supported": 1, "method": "chiffres"}
+    assert res["evidence_check"] == {"checked": 2, "supported": 1, "method": "chiffres", "mode": "strict", "unconfirmed": 0}
     assert any("[1]" in u and "retirée" in u for u in res["uncertainties"])
 
 
 def test_aucune_citation_soutenue_donne_une_abstention():
     out = {"status": "answered", "answer": "Pression 9 bar [1].", "citations": [CIT[0]], "uncertainties": []}
     assert verify(out, EVID[:1])["status"] == "abstained"
+
+
+def test_mode_signaler_garde_la_citation_contestee_par_le_modele_seulement(monkeypatch):
+    monkeypatch.setenv("MAINTIDOC_EVIDENCE_MODE", "signaler")
+    model = FakeJsonModel({"checks": [{"ref": 1, "supported": False, "reason": "doute"},
+                                      {"ref": 2, "supported": False, "reason": "hors sujet"}]})
+    out = {"status": "answered", "answer": "Pression 9 bar [1]. Vérifier le joint chaque mois [2].", "citations": CIT,
+           "uncertainties": []}
+    with model_budget():
+        res = verify(out, EVID, LlmEvidenceChecker(model))
+    assert res["citations"] == [CIT[1]] and res["status"] == "answered"     # [1] chiffre faux : retirée quand même
+    assert res["evidence_check"]["mode"] == "signaler" and res["evidence_check"]["unconfirmed"] == 1
+    assert any("[2] non confirmée" in u for u in res["uncertainties"])
+    sans = {"status": "answered", "answer": "Pression 9 bar [1].", "citations": [CIT[0]], "uncertainties": []}
+    assert verify(sans, EVID[:1])["status"] == "abstained"                  # sans citation valable : refus
+
+
+def test_mode_strict_par_defaut_retire_la_citation_contestee(monkeypatch):
+    monkeypatch.delenv("MAINTIDOC_EVIDENCE_MODE", raising=False)
+    model = FakeJsonModel({"checks": [{"ref": 1, "supported": False, "reason": "doute"}]})
+    out = {"status": "answered", "answer": "Pression 6 bar [1].", "citations": [CIT[0]], "uncertainties": []}
+    with model_budget():
+        res = verify(out, EVID[:1], LlmEvidenceChecker(model))
+    assert res["status"] == "abstained" and res["evidence_check"]["mode"] == "strict"
 
 
 class FakeJsonModel:
