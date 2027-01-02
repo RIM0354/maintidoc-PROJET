@@ -73,7 +73,7 @@ Tout tourne en local avec des modèles open source : **Qwen2.5 3B** et **Qwen2.5
 - **Vérification** : chaque citation doit soutenir sa phrase (`maintidoc/evidence.py`) ; au plus 6 appels de modèle par question.
 - **Suivi** : `/metrics` → Prometheus → Grafana ; évaluations enregistrées dans MLflow ; tests automatiques sur GitHub Actions.
 
-Évaluation automatique sur 150 scénarios (sans modèle, pour tester l'API, les accès, l'approbation et les filtres) : 148/150 réussis, 0 fuite entre groupes (questions posées une par une), 100 % de citations valides sur 77 ([docs/evaluation_etape4.md](docs/evaluation_etape4.md)). **Ce n'est pas une mesure de la qualité des réponses.**
+Évaluation automatique sur 150 scénarios (sans modèle, pour tester l'API, les accès, l'approbation et les filtres) : 148/150 réussis avec la doublure et 147/150 avec le vrai graphe de l'étape 3 ([docs/evaluation_etape4_graphe_etape3.md](docs/evaluation_etape4_graphe_etape3.md)), 0 fuite entre groupes (questions posées une par une), 100 % de citations valides sur 77 ([docs/evaluation_etape4.md](docs/evaluation_etape4.md)). **Ce n'est pas une mesure de la qualité des réponses.**
 
 Essai réel sur le PC (vrais manuels TM 5-813-9 et TM 5-692-2, vrai graphe, Qwen sur processeur) : 6/6 tests d'intégration, 0 fuite entre groupes (questions posées une par une), 5 à 245 s par question. Essai dans Discord par rim : OK.
 
