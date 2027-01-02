@@ -125,6 +125,7 @@ python scripts/build_passages.py         # découpe en passages (data/corpus/pas
 # tables à part pour le corpus (obligatoire) ; PowerShell : $env:MAINTIDOC_TABLE_PREFIX="corpus"
 export MAINTIDOC_TABLE_PREFIX=corpus
 python scripts/index_passages.py data/corpus/passages.jsonl USARMY-TM-5-813-9 USARMY-TM-5-692-2
+python scripts/index_figures.py USARMY-TM-5-813-9 USARMY-TM-5-692-2 --max 20   # figures (CLIP + Qwen-VL, long sur CPU)
 python scripts/eval_reranker.py          # compare BM25, BGE-M3, RRF, reranker d'origine et adapté
 ```
 

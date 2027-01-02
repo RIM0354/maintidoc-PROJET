@@ -113,10 +113,14 @@ def index_images(image_nodes: list[TextNode], embed_model=None) -> None:
                      embed_model=embed_model or get_embed_model())
 
 
-def search_images(query: str, top_k: int = 3) -> list[tuple[float, dict]]:
-    """Recherche d'images par texte via CLIP : renvoie (score, métadonnées) du plus proche au moins proche."""
+def search_images(query: str, top_k: int = 3, groups=None) -> list[tuple[float, dict]]:
+    """Recherche d'images par texte via CLIP : renvoie (score, métadonnées) du plus proche au moins proche.
+    groups : groupes d'accès de l'utilisateur, filtrés par PGVector AVANT la recherche (None = pas de filtre)."""
+    from maintidoc.rag import group_filter  # import tardif : évite un import croisé
+
     result = get_vector_store(CLIP_TABLE, CLIP_DIM).query(
-        VectorStoreQuery(query_embedding=clip_embed_text(query), similarity_top_k=top_k)
+        VectorStoreQuery(query_embedding=clip_embed_text(query), similarity_top_k=top_k,
+                         filters=None if groups is None else group_filter(groups))
     )
     return list(zip(result.similarities or [], [n.metadata for n in result.nodes]))
 

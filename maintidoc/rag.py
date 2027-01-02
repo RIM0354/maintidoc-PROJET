@@ -230,18 +230,18 @@ class RagPipeline:
             m = r.node.metadata
             sources.append(Source(i, kind, m["page"], r.node.text, score, m.get("image_path"), m.get("caption", ""),
                                   m.get("document_id"), m.get("element_id")))
-        # la table CLIP n'a pas de groupes d'accès : pas de recherche CLIP quand on filtre par groupe
-        if kind == "image" and self.use_clip and groups is None:
-            sources += self._clip_images(question, {s.image_path for s in sources}, start + len(sources))
+        if kind == "image" and self.use_clip:
+            sources += self._clip_images(question, {s.image_path for s in sources}, start + len(sources), groups=groups)
         return sources
 
-    def _clip_images(self, question: str, already: set, start: int, top_k: int = 1) -> list[Source]:
+    def _clip_images(self, question: str, already: set, start: int, top_k: int = 1,
+                     groups=None) -> list[Source]:
         """Complète par la recherche CLIP (texte -> image) : ajoute l'image la plus proche si elle manque."""
         from maintidoc.images import search_images  # import tardif : CLIP est lourd
 
-        hits = [(score, m) for score, m in search_images(question, top_k) if m["image_path"] not in already]
+        hits = [(score, m) for score, m in search_images(question, top_k, groups) if m["image_path"] not in already]
         return [Source(start + i, "image", m["page"], m.get("description") or m.get("caption", ""), score,
-                       m["image_path"], m.get("caption", "")) for i, (score, m) in enumerate(hits)]
+                       m["image_path"], m.get("caption", ""), m.get("document_id"), m.get("element_id")) for i, (score, m) in enumerate(hits)]
 
     def retrieve(self, question: str, groups=None) -> list[Source]:
         """Récupération contextuelle : texte, puis tableaux, puis images, numérotés à la suite."""
