@@ -45,7 +45,7 @@ Code : `maintidoc/rerank.py`.
 
 ## 5. Le jeu d'adaptation (demandé : 800 à 1 500 triplets vérifiés)
 
-Tout se fait sur le GPU de Google Colab (`finetune/etape2_complete_colab.ipynb`, code dans
+Tout se fait sur un GPU T4 gratuit (Kaggle, ou Colab ; `finetune/etape2_complete_colab.ipynb`, code dans
 `finetune/pipeline_colab.py`, testé par `tests/test_pipeline_colab.py`) :
 1. **Choix des passages** : texte courant de 300 à 2 000 caractères (pas de sommaire ni d'index),
    pris à tour de rôle dans chacun des 30 documents.
@@ -64,9 +64,9 @@ Tout se fait sur le GPU de Google Colab (`finetune/etape2_complete_colab.ipynb`,
    avant la génération dans les deux familles (pompes et hydraulique, moteurs et électricité).
 7. Les jeux sont **figés avant l'entraînement** : empreintes SHA-256 dans `finetune/jeux_figes.json`.
 
-## 6. L'entraînement (Google Colab)
+## 6. L'entraînement (GPU T4 gratuit)
 
-Le PC n'a pas de GPU NVIDIA : l'entraînement se fait sur Colab (GPU T4 gratuit). Perte : entropie
+Le PC n'a pas de GPU NVIDIA : l'entraînement se fait en ligne (la mesure finale vient de Kaggle, GPU T4). Perte : entropie
 croisée binaire (bon passage = 1, négatif = 0), 2 epochs, taux d'apprentissage 2e-5, lots de 4
 accumulés 4 fois (lot effectif 16 ; des lots de 16 d'un coup saturaient la mémoire du T4).
 Validation pendant l'entraînement : les questions de 2 documents d'entraînement, jamais le test.

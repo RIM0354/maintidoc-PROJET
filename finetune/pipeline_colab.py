@@ -103,7 +103,7 @@ def passage_utile(p: dict) -> bool:
 
 # ---------- 1. choix des passages ----------
 
-def choisir_passages(passages: list[dict], total: int = 2700, par_document: int = 110, seed: int = SEED) -> list[int]:
+def choisir_passages(passages: list[dict], total: int = 1700, par_document: int = 110, seed: int = SEED) -> list[int]:
     par_doc = defaultdict(list)
     for i, p in enumerate(passages):
         if passage_utile(p):
@@ -183,11 +183,12 @@ def encoder_corpus(passages, cache, model_name=DENSE_MODEL):
     from sentence_transformers import SentenceTransformer
 
     model = SentenceTransformer(model_name, device="cuda", model_kwargs={"torch_dtype": "float16"})
+    model.max_seq_length = 1024  # mémoire du T4
     cache = Path(cache)
     if cache.exists() and np.load(cache, mmap_mode="r").shape[0] == len(passages):
         emb = np.load(cache)
     else:
-        emb = model.encode([p["text"] for p in passages], batch_size=64, normalize_embeddings=True,
+        emb = model.encode([p["text"] for p in passages], batch_size=16, normalize_embeddings=True,
                            show_progress_bar=True, convert_to_numpy=True).astype("float32")
         np.save(cache, emb)
     return model, emb
@@ -203,7 +204,7 @@ class Recherche:
     def chercher(self, questions: list[str], k: int = 50):
         import numpy as np
 
-        qemb = self.dense_model.encode(questions, batch_size=64, normalize_embeddings=True, convert_to_numpy=True)
+        qemb = self.dense_model.encode(questions, batch_size=16, normalize_embeddings=True, convert_to_numpy=True)
         sims = qemb.astype("float32") @ self.emb.T
         out = []
         for n, q in enumerate(questions):
@@ -278,7 +279,7 @@ def proba_oui(juge, paires: list[tuple[str, str]], batch=8) -> list[float]:
                                            tokenize=False, add_generation_prompt=True) for q, t in paires[b:b + batch]]
         enc = tok(prompts, return_tensors="pt", padding=True).to("cuda")
         with torch.no_grad():
-            logits = model(**enc).logits[:, -1, :].float()
+            logits = model(**enc, logits_to_keep=1).logits[:, -1, :].float()
         lo = torch.logsumexp(logits[:, oui], dim=1)
         ln = torch.logsumexp(logits[:, non], dim=1)
         out += torch.sigmoid(lo - ln).tolist()

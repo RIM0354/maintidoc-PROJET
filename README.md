@@ -4,7 +4,7 @@ MaintiDoc est un assistant pour les techniciens de maintenance. Il lit des manue
 
 Projet du cours « IA Générative Multi Modale ». Ce fichier suffit pour comprendre le projet ; le dossier `docs/` garde les détails techniques de chaque étape.
 
-> ⏳ **Deux mesures sont encore en cours** : reranker de l'étape 2 et évaluation réelle de l'étape 4. Leurs chiffres seront ajoutés dès qu'ils sont mesurés ; aucun chiffre n'est inventé.
+> ⏳ **Une mesure est encore à ajouter** : évaluation réelle de l'étape 4.
 
 ---
 
@@ -45,10 +45,20 @@ Tout tourne en local avec des modèles open source : **Qwen2.5 3B** et **Qwen2.5
 - **Corpus : 30 documents**, tous libres aux États-Unis **et** 70 ans après la mort de l'auteur : 6 manuels techniques de l'US Army, 1 manuel de la marine américaine (NEETS), 23 livres anciens. Preuve pour chacun dans `corpus/manifest.csv` et `corpus/deces_auteurs.csv` ; documents écartés et raison dans `corpus/exclus.csv`.
 - **Les PDF ne sont pas dans Git** : le dépôt garde l'adresse officielle et l'empreinte SHA-256 (`corpus/manifest.lock.csv`). `scripts/download_corpus.py` les retélécharge et les vérifie.
 - **Recherche** : BM25 et BGE-M3 fusionnés par RRF (k = 60), puis les 20 premiers reclassés par le reranker.
-- **Adaptation du reranker** : questions générées depuis les passages (Qwen2.5-3B), filtrées, négatifs difficiles, contrôle par Qwen2.5-7B ; découpage par document (un document n'est jamais à la fois en entraînement et en test) ; jeux figés par SHA-256 avant l'entraînement (`finetune/jeux_figes.json`). Entraînement sur Colab (GPU T4) : `finetune/etape2_complete_colab.ipynb`.
+- **Adaptation du reranker** : questions générées depuis les passages (Qwen2.5-3B), filtrées, négatifs difficiles, contrôle par Qwen2.5-7B ; découpage par document (un document n'est jamais à la fois en entraînement et en test) ; jeux figés par SHA-256 avant l'entraînement (`finetune/jeux_figes.json`). Entraînement sur GPU T4 (Kaggle) : `finetune/etape2_complete_colab.ipynb`.
 - **Sortie structurée** (`maintidoc/schema.py`) : `answered`, `needs_clarification` ou `abstained`, avec citations et incertitudes ; une réponse sans source est refusée.
 
-> ⏳ **Mesures finales du reranker : mesure en cours.** Recall@5, MRR@10 et nDCG@5 de BM25, BGE-M3, fusion RRF, reranker d'origine et reranker adapté seront ajoutés ici dès qu'ils sont mesurés ; détail dans [docs/resultats_reranker.md](docs/resultats_reranker.md).
+**Mesures du reranker** (214 questions de test, 946 triplets valides, 6 documents de test jamais vus à l'entraînement) :
+
+| Méthode | Recall@5 | MRR@10 | nDCG@5 |
+|---|---|---|---|
+| BM25 seul | 0,206 | 0,141 | 0,151 |
+| BGE-M3 seul | 0,724 | 0,605 | 0,625 |
+| Fusion RRF (sans reranker) | 0,617 | 0,403 | 0,442 |
+| RRF + reranker d'origine | 0,804 | 0,717 | 0,736 |
+| RRF + reranker adapté | 0,818 | 0,748 | 0,765 |
+
+L'adaptation améliore le nDCG@5 de 0,028 par rapport au reranker d'origine (p = 0,019). Par rapport à la fusion seule, le reranker adapté passe le nDCG@5 de 0,442 à 0,765 (p < 0,001). Questions écrites et contrôlées par des modèles, sans relecture humaine. Détail : [docs/resultats_reranker.md](docs/resultats_reranker.md).
 
 ### Étape 3 : LangGraph + MCP
 - Graphe : vérifier l'accès → répondre (RAG) → consulter l'historique (MCP) → préparer le brouillon → **s'arrêter pour approbation** → créer le ticket via MCP.

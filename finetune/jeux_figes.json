@@ -1,0 +1,53 @@
+{
+  "methode": "génération Qwen2.5-3B, filtre InPars, négatifs RRF(BM25, BGE-M3) du même jeu, contrôle automatique par Qwen2.5-7B-Instruct (non relu à la main)",
+  "documents_test": [
+    "IA-alternatecurrent00kapprich",
+    "IA-electricmotordri00newyrich",
+    "IA-inductionmotorot00behrrich",
+    "IA-treatiseonhydrau00unwirich",
+    "USARMY-TM-5-698-1",
+    "USARMY-TM-5-813-9"
+  ],
+  "train": {
+    "n": 732,
+    "sha256": "e86ef77c92972768a9ce02fd56325c51bc6bd36a4778626509805e5927931734",
+    "documents": [
+      "IA-NeetsModule5introductionToGeneratorsAndMotors",
+      "IA-alternatingelect00housrich",
+      "IA-cu31924031231875",
+      "IA-cu31924080782240",
+      "IA-designofpolyphas00hobarich",
+      "IA-dynamoelectricma00thomrich",
+      "IA-electricmotorsco00hobarich",
+      "IA-electricmotortra00housrich",
+      "IA-hydramotors00churrich",
+      "IA-inventionsresear00martiala",
+      "IA-managementofelec00crocrich",
+      "IA-p2pumpshydrauli00hawkuoft",
+      "IA-polyphaseelectri00thomuoft",
+      "IA-practicaltreatis00fann",
+      "IA-principlesofdyna00heririch",
+      "IA-publicwatersuppl00turnrich",
+      "IA-theorycalcelect00steirich",
+      "IA-treatiseonhydrau00boverich",
+      "IA-treatiseonhydrau00merrrich",
+      "IA-worthington_duplex_pumps_directions_for_setting_steam_valves",
+      "USARMY-TM-5-692-1",
+      "USARMY-TM-5-692-2",
+      "USARMY-TM-5-697",
+      "USARMY-TM-5-698-2"
+    ]
+  },
+  "test": {
+    "n": 214,
+    "sha256": "1faa3bfe5784427ca47027b2e7498eb88c30ead83d814fb419ff519d83ed759b",
+    "documents": [
+      "IA-alternatecurrent00kapprich",
+      "IA-electricmotordri00newyrich",
+      "IA-inductionmotorot00behrrich",
+      "IA-treatiseonhydrau00unwirich",
+      "USARMY-TM-5-698-1",
+      "USARMY-TM-5-813-9"
+    ]
+  }
+}
