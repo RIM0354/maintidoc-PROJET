@@ -6,7 +6,7 @@ Aucun pourcentage de confiance : l'incertitude est décrite en mots dans `uncert
 """
 from enum import Enum
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 
 class Status(str, Enum):
@@ -44,3 +44,17 @@ def invalid_citations(output: MaintiDocOutput, retrieved: list[dict]) -> list[Ci
     """Citations qui ne correspondent à aucun élément récupéré (même document, page et element_id)."""
     known = {(r["document_id"], r["page"], r["element_id"]) for r in retrieved}
     return [c for c in output.citations if (c.document_id, c.page, c.element_id) not in known]
+
+
+def validated(out: dict) -> dict:
+    """Valide les champs du schéma avant l'envoi ; les champs techniques (ticket_draft, versions...) sont gardés.
+    Une réponse non conforme n'est jamais envoyée telle quelle : elle devient une abstention expliquée."""
+    data = {k: out[k] for k in MaintiDocOutput.model_fields if k in out}
+    try:
+        ok = MaintiDocOutput.model_validate(data)
+    except ValidationError as exc:
+        champs = ", ".join(sorted({str(e["loc"][0]) if e["loc"] else "statut et citations" for e in exc.errors()}))
+        notes = [u for u in out.get("uncertainties") or [] if isinstance(u, str)]
+        ok = MaintiDocOutput(status=Status.abstained, answer="Pas de réponse sûre : la réponse produite est incomplète.",
+                             uncertainties=[*notes, f"Réponse écartée par le contrôle de format ({champs})."])
+    return {**out, **ok.model_dump(mode="json")}

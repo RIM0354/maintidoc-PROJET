@@ -437,7 +437,9 @@ class MaintiDocService:
         out["workflow_status"] = "awaiting_approval" if waiting else v.get("workflow_status")
         out["thread_id"] = thread_id
         out.pop("evidence", None)
+        from maintidoc.schema import validated
         from maintidoc.versions import run_versions
+        out = validated(out)               # schéma Pydantic exact du cahier des charges (V2 §7)
         out["versions"] = run_versions()   # modèle, prompts, index, reranker de cette exécution (V2 §7)
         return out
 

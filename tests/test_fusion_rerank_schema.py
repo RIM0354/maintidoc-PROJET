@@ -4,7 +4,7 @@ from pydantic import ValidationError
 
 from maintidoc.fusion import rrf
 from maintidoc.rerank import Reranker
-from maintidoc.schema import MaintiDocOutput, invalid_citations
+from maintidoc.schema import MaintiDocOutput, invalid_citations, validated
 
 
 def test_rrf_favorise_un_element_present_dans_plusieurs_listes():
@@ -56,3 +56,29 @@ def test_sortie_pydantic_valide_et_citations_verifiees():
 def test_sorties_invalides_refusees(data):
     with pytest.raises(ValidationError):
         MaintiDocOutput.model_validate(data)
+
+
+CITATION = {"document_id": "TM-5-692-2", "page": 12, "element_id": "TM-5-692-2:p12:text1"}
+
+
+def test_validated_garde_une_bonne_reponse_et_ses_champs_techniques():
+    out = validated({"status": "answered", "answer": "Graisser [1].", "citations": [CITATION], "thread_id": "t1"})
+    assert out["status"] == "answered" and out["citations"] == [CITATION] and out["thread_id"] == "t1"
+
+
+@pytest.mark.parametrize("mauvais", [
+    {"status": "answered", "answer": "sans source", "citations": []},
+    {"status": "answered", "answer": "x", "citations": [{"document_id": "TM", "page": 0, "element_id": "e"}]},
+    {"status": "inconnu", "answer": "x"},
+])
+def test_le_service_transforme_une_sortie_non_conforme_en_abstention(mauvais):
+    import asyncio
+
+    from maintidoc.maintenance.store import MaintenanceStore
+    from maintidoc.mcp_client import McpMemoryClient
+    from maintidoc.workflow import build_workflow
+
+    service = build_workflow(assistant=lambda q, image=None: dict(mauvais), mcp=McpMemoryClient(MaintenanceStore()))
+    out = asyncio.run(service.aask({"user_id": "u-resp", "role": "responsable", "groups": ["pompes"]}, "Question ?"))
+    assert out["status"] == "abstained" and out["citations"] == []
+    assert "contrôle de format" in " ".join(out["uncertainties"]) and out["answer"] != mauvais["answer"]
