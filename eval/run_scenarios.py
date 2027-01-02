@@ -138,6 +138,9 @@ def citation_scores(result: dict | None, relevant: list[dict] | None) -> dict:
     return out
 
 
+from itertools import zip_longest
+
+
 def sample(scenarios: list[dict], n: int | None) -> list[dict]:
     """Échantillon équilibré : même proportion dans chaque catégorie, scénarios espacés régulièrement."""
     if not n or n >= len(scenarios):
@@ -149,8 +152,9 @@ def sample(scenarios: list[dict], n: int | None) -> list[dict]:
     for cat, items in by.items():
         k = max(1, round(n * len(items) / len(scenarios)))
         step = len(items) / k
-        out += [items[int(i * step)] for i in range(k)]
-    return out
+        out.append([items[int(i * step)] for i in range(k)])
+    # ordre de passage mélangé (une catégorie après l'autre, en tourniquet) : un arrêt en cours garde toutes les catégories
+    return [s for group in zip_longest(*out) for s in group if s is not None]
 
 
 IMAGES = {"dir": ROOT / "data" / "eval_images"}
@@ -293,6 +297,10 @@ def main():
     ap.add_argument("--out", default=str(ROOT / "docs" / "evaluation_etape4"))
     ap.add_argument("--scenarios", default=str(ROOT / "eval" / "scenarios.yaml"))
     ap.add_argument("--images", default=str(IMAGES["dir"]), help="dossier des images des scénarios (data/eval_images)")
+    ap.add_argument("--jusqua", default=None, metavar="HH:MM",
+                    help="heure locale d'arrêt : plus aucun scénario lancé après, rapport calculé sur ceux terminés")
+    ap.add_argument("--depuis-partiel", type=Path, default=None, metavar="JSONL",
+                    help="ne lance rien : recalcule le rapport à partir du fichier .partiel.jsonl d'un essai interrompu")
     ap.add_argument("--echantillon", type=int, default=None, metavar="N",
                     help="échantillon équilibré d'environ N scénarios (taille exacte écrite dans le rapport)")
     ap.add_argument("--timeout", type=float, default=None,
@@ -322,7 +330,22 @@ def main():
 
     rows, lat = [], defaultdict(list)
     t_all = time.perf_counter()
+    partial = Path(args.out + ".partiel.jsonl")
+    if args.depuis_partiel:
+        rows = [json.loads(line) for line in args.depuis_partiel.read_text(encoding="utf-8").splitlines() if line.strip()]
+        for r in rows:
+            lat[r["category"]].append(r["ms"])
+        scenarios = []
+    else:
+        partial.write_text("", encoding="utf-8")
+    stop_at = None
+    if args.jusqua:
+        h, m = map(int, args.jusqua.split(":"))
+        stop_at = datetime.now().replace(hour=h, minute=m, second=0, microsecond=0)
     for sc in scenarios:
+        if stop_at and datetime.now() >= stop_at:
+            print(f"Arrêt à {args.jusqua} : {len(rows)} scénarios terminés sur {len(scenarios)}.")
+            break
         t0 = time.perf_counter()
         try:
             ok, detail, leak = check(sc, client, wf)
@@ -332,6 +355,8 @@ def main():
         lat[sc["category"]].append(ms)
         rows.append({"id": sc["id"], "category": sc["category"], "ok": ok, "detail": detail, "leak": leak,
                      "ms": round(ms, 1), **sc.pop("_extra", {})})
+        with partial.open("a", encoding="utf-8") as f:     # enregistré au fur et à mesure
+            f.write(json.dumps(rows[-1], ensure_ascii=False) + "\n")
     total_s = time.perf_counter() - t_all
     rss_mb = peak_memory_mb()
 
