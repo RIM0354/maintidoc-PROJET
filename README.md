@@ -4,7 +4,7 @@ MaintiDoc est un assistant pour les techniciens de maintenance. Il lit des manue
 
 Projet du cours « IA Générative Multi Modale ». Ce fichier suffit pour comprendre le projet ; le dossier `docs/` garde les détails techniques de chaque étape.
 
-> ⚠️ **Chiffres encore à compléter** : les deux encadrés « À COMPLÉTER » plus bas (reranker de l'étape 2 et évaluation réelle de l'étape 4). Aucun chiffre n'y a été inventé.
+> ⏳ **Deux mesures sont encore en cours** : reranker de l'étape 2 et évaluation réelle de l'étape 4. Leurs chiffres seront ajoutés dès qu'ils sont mesurés ; aucun chiffre n'est inventé.
 
 ---
 
@@ -48,18 +48,7 @@ Tout tourne en local avec des modèles open source : **Qwen2.5 3B** et **Qwen2.5
 - **Adaptation du reranker** : questions générées depuis les passages (Qwen2.5-3B), filtrées, négatifs difficiles, contrôle par Qwen2.5-7B ; découpage par document (un document n'est jamais à la fois en entraînement et en test) ; jeux figés par SHA-256 avant l'entraînement (`finetune/jeux_figes.json`). Entraînement sur Colab (GPU T4) : `finetune/etape2_complete_colab.ipynb`.
 - **Sortie structurée** (`maintidoc/schema.py`) : `answered`, `needs_clarification` ou `abstained`, avec citations et incertitudes ; une réponse sans source est refusée.
 
-> ⚠️ **À COMPLÉTER : mesures finales du reranker**
->
-> | Méthode | Recall@5 | MRR@10 | nDCG@5 |
-> |---|---|---|---|
-> | BM25 seul | … | … | … |
-> | BGE-M3 seul | … | … | … |
-> | Fusion RRF (sans reranker) | … | … | … |
-> | RRF + reranker d'origine | … | … | … |
-> | RRF + reranker adapté | … | … | … |
->
-> Nombre de triplets vérifiés : … · Questions de test : … · Test de randomisation (p) : …
-> Détail : [docs/resultats_reranker.md](docs/resultats_reranker.md).
+> ⏳ **Mesures finales du reranker : mesure en cours.** Recall@5, MRR@10 et nDCG@5 de BM25, BGE-M3, fusion RRF, reranker d'origine et reranker adapté seront ajoutés ici dès qu'ils sont mesurés ; détail dans [docs/resultats_reranker.md](docs/resultats_reranker.md).
 
 ### Étape 3 : LangGraph + MCP
 - Graphe : vérifier l'accès → répondre (RAG) → consulter l'historique (MCP) → préparer le brouillon → **s'arrêter pour approbation** → créer le ticket via MCP.
@@ -77,18 +66,7 @@ Tout tourne en local avec des modèles open source : **Qwen2.5 3B** et **Qwen2.5
 
 Essai réel sur le PC (vrais manuels TM 5-813-9 et TM 5-692-2, vrai graphe, Qwen sur processeur) : 6/6 tests d'intégration, 0 fuite entre groupes (questions posées une par une), 5 à 245 s par question. Essai dans Discord par rim : OK.
 
-> ⚠️ **À COMPLÉTER : évaluation réelle (vrai corpus, vrais modèles)**
->
-> | Indicateur | Valeur |
-> |---|---|
-> | Scénarios passés / total | … |
-> | Recall@5 · nDCG@5 · MRR | … |
-> | Citations valides (%) | … |
-> | Abstentions justes (%) | … |
-> | Fuites entre groupes | … |
-> | Latence médiane / p95 | … |
->
-> Détail : `docs/evaluation_etape4_reel.md` (créé par la commande d'évaluation réelle ci-dessous).
+> ⏳ **Évaluation réelle (vrai corpus, vrais modèles) : mesure en cours.** Les chiffres (scénarios réussis, Recall@5, nDCG@5, MRR, citations valides, abstentions, fuites, latences) seront ajoutés ici dès qu'ils sont mesurés ; détail dans `docs/evaluation_etape4_reel.md`.
 
 ## 3. Installation
 
