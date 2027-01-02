@@ -73,6 +73,38 @@ L'adaptation améliore le nDCG@5 de 0,028 par rapport au reranker d'origine (p =
 - **Suivi** : `/metrics` → Prometheus → Grafana ; évaluations enregistrées dans MLflow ; tests automatiques sur GitHub Actions.
 - **Évaluation** : 150 scénarios (texte, image, MCP et tickets, information absente, accès, injection) dans `eval/`, lancés par `eval/run_scenarios.py` ; rapports dans `docs/`.
 
+### Le bot Discord en images
+
+Captures de l'essai du 1er janvier 2027, en mode démo (la réponse de la première image est extraite, pas générée par Qwen).
+
+**1. Question avec sa source**
+
+<img src="docs/captures_discord/1_question_avec_source.png" alt="Question avec sa source" width="600">
+
+**2. Historique de la pompe P-101 (via MCP)**
+
+<img src="docs/captures_discord/2_historique_P-101.png" alt="Historique de la pompe P-101 (via MCP)" width="600">
+
+**3. Accès refusé : le technicien pompes n'a pas accès aux moteurs**
+
+<img src="docs/captures_discord/3_acces_refuse.png" alt="Accès refusé : le technicien pompes n'a pas accès aux moteurs" width="600">
+
+**4. Création d'un ticket**
+
+<img src="docs/captures_discord/4_creation_ticket.png" alt="Création d'un ticket" width="600">
+
+**5. Brouillon en attente d'approbation humaine**
+
+<img src="docs/captures_discord/5_brouillon_a_approuver.png" alt="Brouillon en attente d'approbation humaine" width="600">
+
+**6. Ticket créé après approbation**
+
+<img src="docs/captures_discord/6_ticket_cree.png" alt="Ticket créé après approbation" width="600">
+
+**7. Tickets ouverts de P-101**
+
+<img src="docs/captures_discord/7_tickets_ouverts.png" alt="Tickets ouverts de P-101" width="600">
+
 ## 3. Installation
 
 Prérequis : Python 3.12 ou plus, Docker, [Ollama](https://ollama.com).
