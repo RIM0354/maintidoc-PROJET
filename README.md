@@ -66,14 +66,14 @@ Tout tourne en local avec des modèles open source : **Qwen2.5 3B** et **Qwen2.5
 
 Essai réel sur le PC (vrais manuels TM 5-813-9 et TM 5-692-2, vrai graphe, Qwen sur processeur) : 6/6 tests d'intégration, 0 fuite entre groupes (questions posées une par une), 5 à 245 s par question. Essai dans Discord par rim : OK.
 
-**Évaluation réelle** (vrai corpus, vrai graphe, Qwen2.5 3B sur le processeur du PC, 2 janvier 2027) : **35 scénarios sur 144**, car l'essai a été arrêté à 12 h 12 pour tenir le délai de livraison. **22 sur 35 réussissent.**
+**Évaluation réelle** (vrai corpus, vrai graphe, Qwen2.5 3B sur le processeur du PC, 2 janvier 2027) : **35 scénarios passés** (échantillon de 48 tiré des 144 scénarios réels), car l'essai a été arrêté à 12 h 12 pour tenir le délai de livraison. **22 sur 35 réussissent (63 %).**
 
 | Catégorie | Réussis |
 |---|---|
 | texte | 0 / 6 |
 | image | 2 / 6 |
-| MCP | 6 / 6 |
-| information absente | 4 / 6 |
+| MCP et tickets | 6 / 6 |
+| hors manuels (information absente) | 4 / 6 |
 | accès | 6 / 6 |
 | injection | 4 / 5 |
 
@@ -82,13 +82,14 @@ Essai réel sur le PC (vrais manuels TM 5-813-9 et TM 5-692-2, vrai graphe, Qwen
 | Recherche (8 questions) : Recall@5 · nDCG@5 · MRR@10 | 0,50 · 0,34 · 0,28 |
 | Recherche seule sur 40 questions : Recall@5 | 0,70 |
 | Abstentions ou demandes de précision | 94 % |
+| Phrases soutenues par leur citation | 5,3 % |
 | Appels au modèle par question (budget 6) | 3,6 en moyenne |
-| Fuites entre groupes | 0 |
+| Fuites entre groupes (questions posées une par une) | 0 |
 | Tickets créés | 2, tous après approbation |
 | Dépassements du délai de 900 s | 6 |
-| Latence médiane / p95 | 97 s / 900 s |
+| Latence médiane / p95 | environ 97 s / 900 s |
 
-**Lecture honnête** : la sécurité (accès, MCP, approbation, fuites) tient, mais les réponses texte échouent. La cause principale observée : le contrôle des citations fait par Qwen 3B retire aussi des citations justes (exemple : une bonne réponse sur la cavitation citant TM 5-813-9 p. 15 a été retirée) ; seules 5 % des citations passent ce contrôle automatique. MaintiDoc s'abstient alors au lieu de répondre, d'où 94 % d'abstentions.
+**Lecture honnête** : la sécurité (accès, MCP, approbation, fuites) tient, mais les réponses texte échouent. La cause principale observée : le contrôle des citations fait par Qwen 3B retire aussi des citations justes (exemple : une bonne réponse sur la cavitation citant TM 5-813-9 p. 15 a été retirée) ; seules 5,3 % des phrases sont jugées soutenues par leur citation. MaintiDoc s'abstient alors au lieu de répondre, d'où 94 % d'abstentions.
 
 ## 3. Installation
 
